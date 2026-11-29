@@ -360,6 +360,31 @@
   .swl input{width:20px;height:20px;accent-color:var(--accent)}
   .hide{display:none!important}
   .stat{margin-top:8px;font-size:12px;color:var(--text-dim)}
+  .sheet{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .sheet[hidden]{display:none}
+  .sheet-card{width:min(560px,100%);max-height:min(92vh,920px);overflow:auto;background:var(--card);border:1px solid var(--card-border);border-radius:18px;padding:16px 16px 20px;box-shadow:0 16px 48px rgba(0,0,0,.45)}
+  .sheet-card h2{margin:0 0 8px;font-size:18px}
+  .sheet-card p.lead{margin:0 0 12px;color:var(--text-dim);font-size:13px;line-height:1.4}
+  .sheet-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .sheet-actions .greybtn{margin-top:0}
+  .sheet label.fld{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:13px;color:var(--text-dim)}
+  .sheet label.fld>span{color:var(--text-dim)}
+  .sheet input,.sheet select,.sheet textarea{background:var(--bg);color:var(--text);border:1px solid var(--card-border);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;width:100%}
+  .sheet textarea{min-height:64px;resize:vertical}
+  .sheet input:focus,.sheet select:focus,.sheet textarea:focus{outline:none;border-color:var(--accent)}
+  .feel-list{display:grid;gap:8px;margin-top:10px}
+  .feel-item{border:1px solid var(--card-border);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4}
+  .feel-item .meta{color:var(--text-dim);font-size:12px;margin-bottom:4px}
+  .feel-item .acts{display:flex;gap:10px;margin-top:8px}
+  .feel-item button{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+  .period-grid{display:grid;gap:8px;margin-top:8px}
+  .period-grid button{text-align:left}
+  .report-preview{white-space:pre-wrap;font-size:12.5px;line-height:1.45;background:var(--bg);border:1px solid var(--card-border);border-radius:12px;padding:12px;max-height:50vh;overflow:auto;color:var(--text)}
+  .rec-sides{margin-top:4px}
+  .rec-sides summary{cursor:pointer;color:var(--accent);font-size:13px;list-style:none}
+  .rec-sides summary::-webkit-details-marker{display:none}
+  .rec-sides .rec-row{margin-top:8px}
+  .rec-side-inp{width:110px}
 </style>
 </head>
 <body>
@@ -726,12 +751,14 @@
   </details>
 
   <details class="howto" id="bk"><summary>Резервная копия</summary>
-    <p style="margin:10px 0 8px;color:var(--text-dim)" id="bk-status">Отметки и журнал тренировок хранятся только в этом браузере. Скачай копию или подключи Телеграм — тогда копия будет приходить сама.</p>
+    <p style="margin:10px 0 8px;color:var(--text-dim)" id="bk-status">Отметки и журнал тренировок хранятся в этом браузере. Дневник самочувствия тоже локально; в Телеграм и на Яндекс Диск он попадает только с отдельного согласия ниже.</p>
     <div class="toolbar" style="text-align:left;display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" id="bk-save">Скачать копию</button>
       <button type="button" onclick="document.getElementById('bk-file').click()">Восстановить из файла</button>
       <input type="file" id="bk-file" accept=".json,.txt,application/json,text/plain" hidden>
     </div>
+    <label class="swl" style="margin-top:14px"><input type="checkbox" id="feel-cloud"> <span>Включать дневник самочувствия в облачные копии (Телеграм и Яндекс Диск)</span></label>
+    <p style="margin:6px 0 0;color:var(--text-dim);font-size:13px">По умолчанию выключено. Локальные записи самочувствия и отчёт для врача работают независимо от этой настройки. Файл «Скачать копию» всегда содержит полный локальный снимок.</p>
     <h4 style="margin:14px 0 6px;color:var(--accent)">Яндекс Диск</h4>
     <div class="ydsync-box"></div>
     <h4 style="margin:14px 0 6px;color:var(--accent)">Копии в Телеграм</h4>
@@ -741,11 +768,18 @@
   <footer>Нажимай на карточку, чтобы отметить упражнение выполненным ✓ Отметки сбрасываются каждый день, тренировкой считается день, где выполнено 10 из 16 (по вт и чт: 5 из 6, включая велотренажёр).<br>Силовые упражнения — без боли и без задержки дыхания. Если что-то отдаёт в поясницу, пропусти шаг.<br>Резинку бери самую лёгкую; если появляется боль — пропусти упражнение.</footer>
 </div>
 
+<div class="sheet" id="app-sheet" hidden>
+  <div class="sheet-card" id="app-sheet-card" role="dialog" aria-modal="true" aria-labelledby="app-sheet-title"></div>
+</div>
+
 <script src="anim.js" defer></script>
 <script src="coach.js"></script>
 <script src="tgbk.js"></script>
 <script src="ydsync.js"></script>
 <script src="reps.js?v=26"></script>
+<script src="feel.js?v=2"></script>
+<script src="report.js?v=1"></script>
+<script src="report-pdf.js?v=2"></script>
 <script>
 // отметки хранятся отдельно на каждый день: так синхронизация с Диском не притащит вчерашние галочки в сегодня
 const DONEP = 'back-routine-done-';
@@ -756,9 +790,21 @@ const STKEY = 'back-routine-coach-streak-v1';
 const BACKKEY = 'back-routine-back-v1';
 const LIGHTKEY = 'back-routine-light-v1';  // {день: 1} - облегчённо в любой день
 const MOVEKEY = 'back-routine-move-v1';    // {куда: откуда} - перенос тренировки
-const RECKEY = 'back-routine-rec-v1';      // {день: {id: {n, b, kg, k}}} - что сделала
+const RECKEY = 'back-routine-rec-v1';      // {день: {id: {n, b, kg, k, title, how, dose, nL, nR}}} - что сделала
+const FEELKEY = 'back-routine-feel-v1';    // дневник самочувствия (массив записей)
+const FEELCLOUDKEY = 'back-routine-feel-cloud-v1'; // согласие на облако: Telegram/Яндекс (по умолчанию выкл.)
 const DUMBKEY = 'back-routine-dumb-v1';    // есть гантели
 const NEED = 0.6; // доля упражнений, после которой день считается тренировкой
+function feelLoad(){ return (typeof FeelDiary!=='undefined') ? FeelDiary.migrate(lget(FEELKEY, [])) : []; }
+function feelSave(list){ return lset(FEELKEY, list); }
+function feelCloudOn(){ return !!lget(FEELCLOUDKEY, false); }
+const ydsExclude = [];
+function syncFeelCloudExclude(){
+  const i = ydsExclude.indexOf(FEELKEY);
+  if(feelCloudOn()){ if(i >= 0) ydsExclude.splice(i, 1); }
+  else if(i < 0) ydsExclude.push(FEELKEY);
+}
+syncFeelCloudExclude();
 function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 const KEY = DONEP + ymd(new Date());
 function lget(k, def){ try{ const v = JSON.parse(localStorage.getItem(k)); return v==null ? def : v; }catch(e){ return def; } }
@@ -1121,7 +1167,16 @@ function recTxt(id, r){
     label = result.sets.map(value => unit==='reps' ? value : recTime(value,unit)).join(' / ');
   }
   if(r.legacyN) label = result && WorkoutReps.total(result.sets)>0 ? label+' (исходная запись: '+r.legacyN+')' : r.legacyN;
-  return [label, r.kg ? r.kg+' кг' : '', r.b, r.k==='walk' ? 'прогулка' : ''].filter(Boolean).join(', ');
+  return [label, r.nL ? 'Л: '+r.nL : '', r.nR ? 'П: '+r.nR : '', r.kg ? r.kg+' кг' : '', r.b, r.k==='walk' ? 'прогулка' : ''].filter(Boolean).join(', ');
+}
+function recIsBilateral(card, entry){
+  if(entry && entry.bilateral) return true;
+  if(typeof DoctorReport!=='undefined'){
+    const snap = DoctorReport.snapshotFromCard(card);
+    if(snap && snap.bilateral) return true;
+  }
+  const dose = [...card.querySelectorAll('.row')].map(r => r.textContent).join(' ');
+  return /кажд(ую|ой)\s+(сторон|ног|рук)|на каждую руку/i.test(dose);
 }
 function spark(vals){
   if(vals.length < 2) return '';
@@ -1233,6 +1288,13 @@ function recPaint(card){
   if(id==='25') h += '<label class="rec-u">Вес <input class="rec-kg" aria-label="Вес гантели в килограммах" data-f="kg" inputmode="decimal" value="'+escH(cur.kg)+'" placeholder="'+escH(last?.kg || '0')+'"> кг</label>';
   if(BAND.includes(id)) h += '<select data-f="b" aria-label="Резинка"><option value="">резинка</option>'+BANDS.map(b => '<option'+(b===lastB?' selected':'')+'>'+b+'</option>').join('')+'</select>';
   if(extras) h += '</div>';
+  if(recIsBilateral(card, cur)){
+    const open = !!(cur.nL || cur.nR);
+    h += '<details class="rec-sides"'+(open?' open':'')+'><summary>По сторонам (необязательно)</summary><div class="rec-row">'+
+      '<label class="rec-u">Левая <input class="rec-side-inp" data-f="nL" inputmode="text" autocomplete="off" value="'+escH(cur.nL||'')+'" placeholder="напр. 2×10"></label>'+
+      '<label class="rec-u">Правая <input class="rec-side-inp" data-f="nR" inputmode="text" autocomplete="off" value="'+escH(cur.nR||'')+'" placeholder="напр. 2×10"></label>'+
+      '</div></details>';
+  }
   box.innerHTML = h+'<div class="rec-error" role="alert"></div><div class="rec-h" hidden></div>';
   recPaintCounters(box, cur, unit);
   recPaintHistory(box, id, rec, today, prev);
@@ -1241,6 +1303,7 @@ function updateRecord(card, edit){
   const id = card.dataset.id, today = ymd(new Date()), rec = lget(RECKEY,{});
   const entry = rec[today]?.[id] || {}, box = card.querySelector('.rec');
   if(!edit(entry, box)) return false;
+  if(typeof DoctorReport!=='undefined') DoctorReport.ensureSnapshot(entry, card);
   (rec[today] ||= {})[id] = entry;
   const saved = lset(RECKEY, rec);
   box.querySelector('.rec-error').textContent = saved ? '' : 'Не удалось сохранить результат';
@@ -1340,14 +1403,24 @@ document.addEventListener('focusout', e => {
   if(value<=max) applyRecAction(box, recAction, set, 0, value);
 });
 document.addEventListener('input', e => {
-  if(!e.target.matches('.rec-kg')) return;
-  const value = e.target.value.trim();
-  if(value && !/^(?:\d+(?:[,.]\d*)?|[,.]\d+)$/.test(value)) return;
-  updateRecord(e.target.closest('.card'), entry => {
-    if(value) entry.kg = value;
-    else delete entry.kg;
-    return true;
-  });
+  if(e.target.matches('.rec-kg')){
+    const value = e.target.value.trim();
+    if(value && !/^(?:\d+(?:[,.]\d*)?|[,.]\d+)$/.test(value)) return;
+    updateRecord(e.target.closest('.card'), entry => {
+      if(value) entry.kg = value;
+      else delete entry.kg;
+      return true;
+    });
+    return;
+  }
+  if(e.target.matches('[data-f="nL"],[data-f="nR"]')){
+    const field = e.target.dataset.f, value = e.target.value.trim();
+    updateRecord(e.target.closest('.card'), entry => {
+      if(value) entry[field] = value;
+      else delete entry[field];
+      return true;
+    });
+  }
 });
 document.addEventListener('change', e => {
   const box = e.target.closest && e.target.closest('.rec'); if(!box) return;
@@ -1377,6 +1450,210 @@ document.addEventListener('keydown', e => {
   else if(e.key!=='Enter') return;
   e.preventDefault();
   input.blur();
+});
+
+/* ---- дневник самочувствия и отчёт для врача ---- */
+let sheetMode = null, reportDraft = null;
+function sheetClose(){
+  const sh = document.getElementById('app-sheet');
+  if(sh) sh.hidden = true;
+  sheetMode = null;
+}
+function sheetOpen(html, mode){
+  const sh = document.getElementById('app-sheet'), card = document.getElementById('app-sheet-card');
+  if(!sh || !card) return;
+  sheetMode = mode || null;
+  card.innerHTML = html;
+  sh.hidden = false;
+  const focus = card.querySelector('input,select,textarea,button');
+  if(focus) setTimeout(() => focus.focus(), 30);
+}
+document.getElementById('app-sheet').addEventListener('click', e => {
+  if(e.target.id === 'app-sheet') sheetClose();
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && document.getElementById('app-sheet') && !document.getElementById('app-sheet').hidden) sheetClose();
+});
+
+function feelFormHtml(entry){
+  const e = entry || { at: ymd(new Date()) + 'T' + String(new Date().getHours()).padStart(2,'0') + ':' + String(new Date().getMinutes()).padStart(2,'0') };
+  const at = (e.at || '').slice(0, 16);
+  const chars = FeelDiary.CHARACTERS.map(c => '<option value="'+escH(c)+'"></option>').join('');
+  const whens = Object.keys(FeelDiary.WHEN).map(k => '<option value="'+k+'"'+(e.when===k?' selected':'')+'>'+escH(FeelDiary.WHEN[k])+'</option>').join('');
+  const exOpts = ['<option value="">не указано</option>'].concat(
+    [...document.querySelectorAll('.card[data-id]')].map(c => {
+      const id = c.dataset.id, title = (c.querySelector('.card-title')||{}).textContent || id;
+      return '<option value="'+escH(id)+'"'+(e.exerciseId===id?' selected':'')+'>'+escH(title)+'</option>';
+    })
+  ).join('');
+  return '<h2 id="app-sheet-title">'+(entry ? 'Запись самочувствия' : 'Новая запись самочувствия')+'</h2>'+
+    '<p class="lead">Все поля, кроме даты, необязательные. Запись не влияет на зачёт тренировки.</p>'+
+    '<form id="feel-form">'+
+    '<input type="hidden" name="id" value="'+escH(e.id||'')+'">'+
+    '<label class="fld"><span>Дата и время</span><input type="datetime-local" name="at" required value="'+escH(at)+'"></label>'+
+    '<label class="fld"><span>Интенсивность боли (0–10)</span><input type="number" name="pain" min="0" max="10" step="1" inputmode="numeric" value="'+(e.pain!=null?escH(e.pain):'')+'" placeholder="не указано"></label>'+
+    '<label class="fld"><span>Локализация</span><input name="loc" value="'+escH(e.loc||'')+'" placeholder="например, поясница"></label>'+
+    '<label class="fld"><span>Сторона</span><select name="side"><option value="">не указано</option>'+
+      '<option value="left"'+(e.side==='left'?' selected':'')+'>слева</option>'+
+      '<option value="right"'+(e.side==='right'?' selected':'')+'>справа</option>'+
+      '<option value="both"'+(e.side==='both'?' selected':'')+'>с обеих сторон</option></select></label>'+
+    '<label class="fld"><span>Характер боли</span><input name="character" list="feel-chars" value="'+escH(e.character||'')+'" placeholder="ноющая, острая…"><datalist id="feel-chars">'+chars+'</datalist></label>'+
+    '<label class="fld"><span>Куда отдаёт</span><input name="radiate" value="'+escH(e.radiate||'')+'"></label>'+
+    '<label class="fld"><span>Когда появилась</span><select name="when"><option value="">не указано</option>'+whens+'</select></label>'+
+    '<label class="fld"><span>Упражнение</span><select name="exerciseId">'+exOpts+'</select></label>'+
+    '<label class="fld"><span>Что усиливает</span><input name="worse" value="'+escH(e.worse||'')+'"></label>'+
+    '<label class="fld"><span>Что облегчает</span><input name="better" value="'+escH(e.better||'')+'"></label>'+
+    '<label class="fld"><span>Сопутствующие симптомы</span><input name="symptoms" value="'+escH(e.symptoms||'')+'"></label>'+
+    '<label class="fld"><span>Комментарий</span><textarea name="note">'+escH(e.note||'')+'</textarea></label>'+
+    '<div class="sheet-actions"><button type="submit" class="greybtn">Сохранить</button> '+
+    '<button type="button" class="greybtn" data-sheet="close">Отмена</button></div></form>';
+}
+function feelListHtml(){
+  const items = feelLoad().slice().reverse();
+  const list = items.length
+    ? '<div class="feel-list">'+items.slice(0,40).map(e =>
+        '<div class="feel-item" data-feel-id="'+escH(e.id)+'"><div class="meta">'+escH(FeelDiary.formatLine(e))+'</div>'+
+        '<div class="acts"><button type="button" data-feel="edit">Изменить</button><button type="button" data-feel="del">Удалить</button></div></div>'
+      ).join('')+(items.length>40?'<div class="stat">Показаны последние 40 записей</div>':'')+'</div>'
+    : '<p class="lead">Записей пока нет. Можно добавить за любой день, в том числе задним числом.</p>';
+  return '<h2 id="app-sheet-title">Дневник самочувствия</h2>'+
+    '<p class="lead">Необязательные заметки о боли и самочувствии. Отсутствие записи не значит, что боли не было.</p>'+
+    '<div class="sheet-actions"><button type="button" class="greybtn" data-feel="new">＋ Новая запись</button> '+
+    '<button type="button" class="greybtn" data-sheet="close">Закрыть</button></div>'+list;
+}
+function openFeelDiary(){ sheetOpen(feelListHtml(), 'feel-list'); }
+function openFeelForm(entry){ sheetOpen(feelFormHtml(entry), 'feel-form'); }
+function saveFeelFromForm(form){
+  const fd = new FormData(form);
+  const patch = { id: fd.get('id') || FeelDiary.uid(), at: String(fd.get('at')||'').replace(' ', 'T') };
+  ['pain','loc','side','character','radiate','when','exerciseId','worse','better','symptoms','note'].forEach(k => {
+    const v = fd.get(k); if(v!=null && String(v).trim()!=='') patch[k] = String(v).trim();
+  });
+  if(patch.exerciseId){
+    const card = document.querySelector('.card[data-id="'+patch.exerciseId+'"]');
+    const title = card && card.querySelector('.card-title') && card.querySelector('.card-title').textContent.trim();
+    if(title) patch.exerciseName = title;
+  }
+  const next = FeelDiary.upsert(feelLoad(), patch);
+  if(!feelSave(next)){ alert('Не удалось сохранить запись'); return; }
+  openFeelDiary();
+  renderToday();
+}
+
+function reportPeriodHtml(){
+  return '<h2 id="app-sheet-title">Отчёт для врача</h2>'+
+    '<p class="lead">Выбери период. В отчёт попадут фактические нагрузки и записи самочувствия без диагнозов и рекомендаций.</p>'+
+    '<div class="period-grid">'+
+    '<button type="button" class="greybtn" data-report-period="7">Последние 7 дней</button>'+
+    '<button type="button" class="greybtn" data-report-period="14">Последние 14 дней</button>'+
+    '<button type="button" class="greybtn" data-report-period="30">Последние 30 дней</button>'+
+    '<button type="button" class="greybtn" data-report-period="all">Вся история</button>'+
+    '</div>'+
+    '<div class="rec-row" style="margin-top:12px">'+
+    '<label class="fld" style="flex:1"><span>С</span><input type="date" id="rep-from"></label>'+
+    '<label class="fld" style="flex:1"><span>По</span><input type="date" id="rep-to"></label>'+
+    '</div>'+
+    '<div class="sheet-actions"><button type="button" class="greybtn" data-report-period="custom">Произвольный диапазон</button> '+
+    '<button type="button" class="greybtn" data-sheet="close">Отмена</button></div>';
+}
+function buildDoctorReport(kind, from, to){
+  const today = ymd(new Date());
+  const period = DoctorReport.resolvePeriod(kind, from, to, today);
+  return DoctorReport.build({
+    WorkoutReps, FeelDiary, units: REC_UNITS,
+    catalog: DoctorReport.catalogFromDom(document),
+    log: lget(LKEY, {}), rec: lget(RECKEY, {}), feel: feelLoad(),
+    sick: sickStart(), light: lget(LIGHTKEY, {}), moves: moves(),
+    plan: PLAN, total: TOTAL, needRatio: NEED, today, period
+  });
+}
+function reportPreviewHtml(report){
+  reportDraft = report;
+  return '<h2 id="app-sheet-title">Предпросмотр отчёта</h2>'+
+    '<p class="lead">'+escH(report.summary.periodLabel)+' · '+escH(report.summary.from)+' — '+escH(report.summary.to)+'</p>'+
+    '<div class="report-preview" id="report-preview-text">'+escH(report.text)+'</div>'+
+    '<div class="sheet-actions">'+
+    '<button type="button" class="greybtn" data-report-act="pdf">Сохранить PDF (A4)</button>'+
+    '<button type="button" class="greybtn" data-report-act="copy">Копировать текст</button>'+
+    '<button type="button" class="greybtn" data-report-act="share">Поделиться</button>'+
+    '<button type="button" class="greybtn" data-report-act="back">Другой период</button>'+
+    '<button type="button" class="greybtn" data-sheet="close">Закрыть</button></div>';
+}
+function openReport(){ sheetOpen(reportPeriodHtml(), 'report-period'); }
+async function reportAct(act){
+  if(!reportDraft) return;
+  const text = reportDraft.text;
+  const name = 'otchet-'+reportDraft.summary.from+'_'+reportDraft.summary.to;
+  if(act==='copy'){
+    try{ await navigator.clipboard.writeText(text); alert('Текст отчёта скопирован'); }
+    catch(err){
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); alert('Текст отчёта скопирован'); }catch(e2){ alert('Не удалось скопировать'); }
+      ta.remove();
+    }
+  } else if(act==='pdf'){
+    try{
+      const bytes = ReportPdf.textToPdfBytes(text);
+      await ReportPdf.savePdf(bytes, name+'.pdf');
+    }catch(err){ alert('Не удалось сохранить PDF'); }
+  } else if(act==='share'){
+    const fileName = name+'.txt';
+    try{
+      if(navigator.share){
+        const file = new File([text], fileName, { type: 'text/plain' });
+        if(navigator.canShare && navigator.canShare({ files: [file] })){
+          await navigator.share({ title: 'Отчёт для врача', text: 'Отчёт по тренировкам и самочувствию', files: [file] });
+          return;
+        }
+        await navigator.share({ title: 'Отчёт для врача', text: text });
+        return;
+      }
+    }catch(err){ if(err && err.name==='AbortError') return; }
+    try{
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+      a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }catch(e2){ alert('На этом устройстве «Поделиться» недоступно — сохрани PDF или скопируй текст.'); }
+  } else if(act==='back'){ openReport(); }
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-sheet],[data-feel],[data-report-period],[data-report-act]');
+  if(!t) return;
+  if(t.dataset.sheet==='close'){ sheetClose(); return; }
+  if(t.dataset.feel==='new'){ openFeelForm(null); return; }
+  if(t.dataset.feel==='edit'){
+    const id = t.closest('[data-feel-id]')?.dataset.feelId;
+    const entry = feelLoad().find(x => x.id===id);
+    if(entry) openFeelForm(entry);
+    return;
+  }
+  if(t.dataset.feel==='del'){
+    const id = t.closest('[data-feel-id]')?.dataset.feelId;
+    if(!id || !confirm('Удалить эту запись самочувствия?')) return;
+    feelSave(FeelDiary.remove(feelLoad(), id));
+    openFeelDiary(); renderToday();
+    return;
+  }
+  if(t.dataset.reportPeriod){
+    const kind = t.dataset.reportPeriod;
+    let from = null, to = null;
+    if(kind==='custom'){
+      from = document.getElementById('rep-from')?.value;
+      to = document.getElementById('rep-to')?.value;
+      if(!from || !to){ alert('Укажи обе даты диапазона'); return; }
+    }
+    const report = buildDoctorReport(kind, from, to);
+    sheetOpen(reportPreviewHtml(report), 'report-preview');
+    return;
+  }
+  if(t.dataset.reportAct){ reportAct(t.dataset.reportAct); }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id!=='feel-form') return;
+  e.preventDefault();
+  saveFeelFromForm(e.target);
 });
 
 function renderToday(){
@@ -1523,11 +1800,15 @@ function renderToday(){
   const sickBtn = sick
     ? '<button type="button" class="greybtn" onclick="setSick(false)">Я выздоровела, возвращаюсь</button><div class="stat">После болезни первую неделю делай примерно половину подходов и сразу бросай при слабости, головокружении или боли.</div>'
     : '<button type="button" class="greybtn" onclick="setSick(true)">🤒 Я заболела / нужна пауза</button>';
-  el.innerHTML = cheer + msg + (dayBtns ? '<div>'+dayBtns+'</div>' : '') + '<div>'+sickBtn+'</div>' +
+  const feelN = feelLoad().filter(e => String(e.at).slice(0,10)===ymd(now)).length;
+  const feelBtn = '<button type="button" class="greybtn" onclick="openFeelDiary()">Самочувствие'+(feelN?' · сегодня '+feelN:'')+'</button>';
+  el.innerHTML = cheer + msg + (dayBtns ? '<div>'+dayBtns+'</div>' : '') + '<div>'+sickBtn+' '+feelBtn+'</div>' +
     '<div class="stat">На этой неделе: '+weekN+' из 3 · серия: '+streak+' · всего: '+allN+
     (doneN>0 && doneN<need ? ' · до зачёта сегодня ещё '+(need-doneN) : '')+'</div>' +
     planHtml(now) + '<details class="hist"'+(histOpen?' open':'')+' ontoggle="histOpen=this.open"><summary><span>🏆 История и награды'+(nextB?'<br><small style="font-weight:400;opacity:.8">следующая: '+nextB.i+' '+nextB.n+'</small>':'')+'</span></summary>'+monthHtml(now, log)+
-    '<div class="stat">Прошедший день можно отметить вручную: нажми на него (✓ → 🤒 пауза → пусто). Пауза и перенос не рвут серию.</div>'+badges+'</details>';
+    '<div class="sheet-actions" style="margin-top:10px"><button type="button" class="greybtn" onclick="openReport()">Отчёт для врача</button> '+
+    '<button type="button" class="greybtn" onclick="openFeelDiary()">Дневник самочувствия</button></div>'+
+    '<div class="stat">Прошедший день можно отметить вручную: нажми на него (✓ → 🤒 пауза → пусто). Пауза и перенос не рвут серию. Самочувствие заполняется по желанию и не нужно для зачёта тренировки.</div>'+badges+'</details>';
 }
 document.querySelectorAll('.card-head').forEach(h => {
   h.setAttribute('role','button'); h.setAttribute('tabindex','0');
@@ -1548,27 +1829,55 @@ load().forEach(id => {
 });
 try{ const db = document.getElementById('dumb-on'); db.checked = dumbOn(); db.addEventListener('change', () => { lset(DUMBKEY, db.checked); refreshAll(); }); }catch(e){}
 Object.keys(REC_UNITS).forEach(id => { const c = document.querySelector('.card[data-id="'+id+'"]'); if(c) recPaint(c); });
+try{ // нормализуем дневник самочувствия без потери записей (для склейки на Диске нужен массив с id)
+  const raw = lget(FEELKEY, null);
+  if(raw != null){
+    const migrated = FeelDiary.migrate(raw);
+    if(JSON.stringify(migrated) !== JSON.stringify(raw)) feelSave(migrated);
+  }
+}catch(e){}
 applyDay();
 updateProgress();
 renderToday();
 
-// резервная копия: все ключи back-routine-*
-function bkCollect(){ const data={}; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.startsWith('back-routine-')) data[k]=localStorage.getItem(k); } }catch(e){} return data; }
-function bkJson(){ const data=bkCollect(); return Object.keys(data).length ? JSON.stringify({app:'uprazhneniya',v:1,data},null,1) : ''; }
+// резервная копия: ключи back-routine-*; дневник самочувствия в облако — только с согласия
+function bkCollect(forCloud){
+  const data = {};
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if(!k || !k.startsWith('back-routine-')) continue;
+      if(forCloud && k === FEELKEY && !feelCloudOn()) continue;
+      data[k] = localStorage.getItem(k);
+    }
+  }catch(e){}
+  return data;
+}
+function bkJson(){ const data = bkCollect(true); return Object.keys(data).length ? JSON.stringify({app:'uprazhneniya',v:1,data},null,1) : ''; }
+function bkJsonLocal(){ const data = bkCollect(false); return Object.keys(data).length ? JSON.stringify({app:'uprazhneniya',v:1,data},null,1) : ''; }
 document.getElementById('bk-save').addEventListener('click',function(){
-  const js=bkJson()||JSON.stringify({app:'uprazhneniya',v:1,data:{}}), a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([js],{type:'application/json'})); a.download='uprazhneniya-'+ymd(new Date())+'.json';
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+  const js = bkJsonLocal() || JSON.stringify({app:'uprazhneniya',v:1,data:{}}), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([js],{type:'application/json'})); a.download = 'uprazhneniya-'+ymd(new Date())+'.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
 });
 document.getElementById('bk-file').addEventListener('change',function(e){
-  const f=e.target.files[0]; if(!f) return; const r=new FileReader(), st=document.getElementById('bk-status');
-  r.onload=function(){ try{ const j=JSON.parse(r.result); if(j.app!=='uprazhneniya'||!j.data) throw 0;
-      Object.keys(j.data).forEach(function(k){ if(k.startsWith('back-routine-')) localStorage.setItem(k,j.data[k]); });
-      st.textContent='Готово, восстановлено. Обновляю страницу…'; setTimeout(function(){location.reload()},700);
-    }catch(err){ st.textContent='Этот файл не подходит. Выбери файл копии упражнений (uprazhneniya-….json).'; } e.target.value=''; };
+  const f = e.target.files[0]; if(!f) return; const r = new FileReader(), st = document.getElementById('bk-status');
+  r.onload = function(){ try{ const j = JSON.parse(r.result); if(j.app!=='uprazhneniya'||!j.data) throw 0;
+      Object.keys(j.data).forEach(function(k){ if(k.startsWith('back-routine-')) localStorage.setItem(k, j.data[k]); });
+      st.textContent = 'Готово, восстановлено. Обновляю страницу…'; setTimeout(function(){ location.reload(); }, 700);
+    }catch(err){ st.textContent = 'Этот файл не подходит. Выбери файл копии упражнений (uprazhneniya-….json).'; } e.target.value = ''; };
   r.readAsText(f);
 });
-try{ if(window.YDS) YDS.init({app:'uprazhneniya',title:'Упражнения',cid:'03d1167980654fff95c2a2421ea342d7',redir:'https://sofaleya.github.io/uprazhneniya/',prefix:'back-routine-',accent:'#30d5c8',accentText:'#05080a'}); }catch(e){}
+try{
+  const fc = document.getElementById('feel-cloud');
+  fc.checked = feelCloudOn();
+  fc.addEventListener('change', () => {
+    lset(FEELCLOUDKEY, !!fc.checked);
+    syncFeelCloudExclude();
+    try{ if(window.YDS && YDS.sync) YDS.sync(); }catch(e){}
+  });
+}catch(e){}
+try{ if(window.YDS) YDS.init({app:'uprazhneniya',title:'Упражнения',cid:'03d1167980654fff95c2a2421ea342d7',redir:'https://sofaleya.github.io/uprazhneniya/',prefix:'back-routine-',exclude:ydsExclude,accent:'#30d5c8',accentText:'#05080a'}); }catch(e){}
 try{ if(window.TGBK) TGBK.init({app:'uprazhneniya',title:'Упражнения',accent:'#30d5c8',accentText:'#05080a',file:function(d){return 'uprazhneniya-'+d+'.json'},data:bkJson}); }catch(e){}
 </script>
 <script>if('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });</script>
