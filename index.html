@@ -778,8 +778,9 @@
 <script src="ydsync.js"></script>
 <script src="reps.js?v=26"></script>
 <script src="feel.js?v=2"></script>
-<script src="report.js?v=1"></script>
-<script src="report-pdf.js?v=2"></script>
+<script src="report.js?v=3"></script>
+<script src="pdf-font.js?v=1"></script>
+<script src="report-pdf.js?v=3"></script>
 <script>
 // отметки хранятся отдельно на каждый день: так синхронизация с Диском не притащит вчерашние галочки в сегодня
 const DONEP = 'back-routine-done-';
@@ -1540,9 +1541,14 @@ function saveFeelFromForm(form){
   renderToday();
 }
 
+let reportFormat = 'brief';
 function reportPeriodHtml(){
   return '<h2 id="app-sheet-title">Отчёт для врача</h2>'+
-    '<p class="lead">Выбери период. В отчёт попадут фактические нагрузки и записи самочувствия без диагнозов и рекомендаций.</p>'+
+    '<p class="lead">Краткий формат — для врача на 1–2 страницы. Подробный добавляет технику и дневную хронологию.</p>'+
+    '<div class="period-grid" style="margin-bottom:10px">'+
+    '<label class="swl"><input type="radio" name="rep-fmt" value="brief"'+(reportFormat!=='detailed'?' checked':'')+'> <span>Краткий (по умолчанию)</span></label>'+
+    '<label class="swl"><input type="radio" name="rep-fmt" value="detailed"'+(reportFormat==='detailed'?' checked':'')+'> <span>Подробный</span></label>'+
+    '</div>'+
     '<div class="period-grid">'+
     '<button type="button" class="greybtn" data-report-period="7">Последние 7 дней</button>'+
     '<button type="button" class="greybtn" data-report-period="14">Последние 14 дней</button>'+
@@ -1556,7 +1562,7 @@ function reportPeriodHtml(){
     '<div class="sheet-actions"><button type="button" class="greybtn" data-report-period="custom">Произвольный диапазон</button> '+
     '<button type="button" class="greybtn" data-sheet="close">Отмена</button></div>';
 }
-function buildDoctorReport(kind, from, to){
+function buildDoctorReport(kind, from, to, format){
   const today = ymd(new Date());
   const period = DoctorReport.resolvePeriod(kind, from, to, today);
   return DoctorReport.build({
@@ -1564,13 +1570,15 @@ function buildDoctorReport(kind, from, to){
     catalog: DoctorReport.catalogFromDom(document),
     log: lget(LKEY, {}), rec: lget(RECKEY, {}), feel: feelLoad(),
     sick: sickStart(), light: lget(LIGHTKEY, {}), moves: moves(),
-    plan: PLAN, total: TOTAL, needRatio: NEED, today, period
+    plan: PLAN, total: TOTAL, needRatio: NEED, today, period,
+    format: format || reportFormat || 'brief'
   });
 }
 function reportPreviewHtml(report){
   reportDraft = report;
+  const fmt = report.summary.format === 'detailed' ? 'подробный' : 'краткий';
   return '<h2 id="app-sheet-title">Предпросмотр отчёта</h2>'+
-    '<p class="lead">'+escH(report.summary.periodLabel)+' · '+escH(report.summary.from)+' — '+escH(report.summary.to)+'</p>'+
+    '<p class="lead">'+escH(fmt)+' · '+escH(report.summary.periodLabel)+' · '+escH(DoctorReport.fmtDate(report.summary.from))+' — '+escH(DoctorReport.fmtDate(report.summary.to))+'</p>'+
     '<div class="report-preview" id="report-preview-text">'+escH(report.text)+'</div>'+
     '<div class="sheet-actions">'+
     '<button type="button" class="greybtn" data-report-act="pdf">Сохранить PDF (A4)</button>'+
@@ -1593,9 +1601,9 @@ async function reportAct(act){
     }
   } else if(act==='pdf'){
     try{
-      const bytes = ReportPdf.textToPdfBytes(text);
+      const bytes = await ReportPdf.textToPdfBytes(text);
       await ReportPdf.savePdf(bytes, name+'.pdf');
-    }catch(err){ alert('Не удалось сохранить PDF'); }
+    }catch(err){ console.error(err); alert('Не удалось сохранить PDF'); }
   } else if(act==='share'){
     const fileName = name+'.txt';
     try{
@@ -1644,7 +1652,9 @@ document.addEventListener('click', e => {
       to = document.getElementById('rep-to')?.value;
       if(!from || !to){ alert('Укажи обе даты диапазона'); return; }
     }
-    const report = buildDoctorReport(kind, from, to);
+    const fmtEl = document.querySelector('#app-sheet-card input[name="rep-fmt"]:checked');
+    reportFormat = (fmtEl && fmtEl.value === 'detailed') ? 'detailed' : 'brief';
+    const report = buildDoctorReport(kind, from, to, reportFormat);
     sheetOpen(reportPreviewHtml(report), 'report-preview');
     return;
   }

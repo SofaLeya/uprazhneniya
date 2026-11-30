@@ -1,9 +1,7 @@
-/* Отчёт для врача: сводка и хронология по фактическим записям тренировок и самочувствия. */
+/* Отчёт для врача: краткий (по умолчанию) и подробный форматы. */
 const DoctorReport = (() => {
   const DISCLAIMER =
-    'Отчёт составлен по записям пользователя. Отсутствие записи о боли не означает отсутствие боли. ' +
-    'Хронология нагрузок и симптомов приведена рядом для удобства, без автоматических выводов о причине. ' +
-    'Диагнозы и медицинские рекомендации не формируются.';
+    'По записям пользователя, без диагнозов и рекомендаций. Нет записи о боли ≠ нет боли; хронология без выводов о причине.';
 
   function ymd(d) {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -28,6 +26,18 @@ const DoctorReport = (() => {
     return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c;
   }
 
+  function fmtDate(k) {
+    if (!k || k.length < 10) return k || '';
+    return k.slice(8, 10) + '.' + k.slice(5, 7) + '.' + k.slice(0, 4);
+  }
+
+  function fmtDateTime(at) {
+    const s = String(at || '');
+    if (s.length >= 16) return fmtDate(s.slice(0, 10)) + ' ' + s.slice(11, 16);
+    if (s.length >= 10) return fmtDate(s.slice(0, 10));
+    return s;
+  }
+
   function resolvePeriod(kind, from, to, today) {
     const t = today || ymd(new Date());
     if (kind === '7') return { from: addDays(t, -6), to: t, label: 'последние 7 дней' };
@@ -35,7 +45,8 @@ const DoctorReport = (() => {
     if (kind === '30') return { from: addDays(t, -29), to: t, label: 'последние 30 дней' };
     if (kind === 'all') return { from: null, to: t, label: 'вся история' };
     const f = from || t, e = to || t;
-    return { from: f <= e ? f : e, to: f <= e ? e : f, label: 'с ' + (f <= e ? f : e) + ' по ' + (f <= e ? e : f) };
+    const a = f <= e ? f : e, b = f <= e ? e : f;
+    return { from: a, to: b, label: fmtDate(a) + ' — ' + fmtDate(b) };
   }
 
   function needFor(planOf, total, needRatio, d) {
@@ -76,11 +87,15 @@ const DoctorReport = (() => {
 
   function entryMeta(id, entry, catalog) {
     const cat = catalogFallback(catalog, id) || {};
+    const titleSource = entry.title ? 'snapshot' : cat.title ? 'catalog' : 'id';
     return {
       title: entry.title || cat.title || ('Упражнение ' + id),
+      titleSource,
       how: entry.how || '',
       start: entry.start || '',
       dose: entry.dose || '',
+      plannedHow: !entry.how && cat.how ? cat.how : '',
+      plannedDose: !entry.dose && cat.dose ? cat.dose : '',
       fromSnapshot: !!(entry.title || entry.how || entry.start || entry.dose),
       bilateral: !!(entry.bilateral || cat.bilateral)
     };
@@ -117,21 +132,36 @@ const DoctorReport = (() => {
   function formatExercise(WorkoutReps, units, id, entry, catalog) {
     const meta = entryMeta(id, entry, catalog);
     const unit = (units && units[id]) || 'reps';
-    const lines = [meta.title];
-    if (meta.start) lines.push('Исходное положение: ' + meta.start);
-    if (meta.how) lines.push('Техника: ' + meta.how);
-    if (meta.dose) lines.push('Как в программе на момент записи: ' + meta.dose);
     const main = parseLoad(WorkoutReps, unit, entry.n);
-    if (main) lines.push('Факт: ' + main.label + (entry.legacyN ? ' (исходная запись: ' + entry.legacyN + ')' : ''));
     const left = parseLoad(WorkoutReps, unit, entry.nL);
     const right = parseLoad(WorkoutReps, unit, entry.nR);
-    if (left) lines.push('Левая сторона: ' + left.label);
-    if (right) lines.push('Правая сторона: ' + right.label);
-    if (entry.kg) lines.push('Доп. вес: ' + entry.kg + ' кг');
+    const titleLabel = meta.titleSource === 'catalog' ? meta.title + ' *' : meta.title;
+    const lines = [titleLabel];
+    if (meta.titleSource === 'catalog') lines.push('(название по текущей программе, не из записи тренировки)');
+    if (meta.start) lines.push('Исходное положение: ' + meta.start);
+    if (meta.how) lines.push('Техника (из записи): ' + meta.how);
+    if (meta.dose) lines.push('Доза в записи: ' + meta.dose);
+    if (meta.plannedHow) lines.push('Техника плановая по программе: ' + meta.plannedHow);
+    if (meta.plannedDose) lines.push('Доза плановая по программе: ' + meta.plannedDose);
+    if (main) lines.push('Факт: ' + main.label + (entry.legacyN ? ' (исходная запись: ' + entry.legacyN + ')' : ''));
+    if (left) lines.push('Левая: ' + left.label);
+    if (right) lines.push('Правая: ' + right.label);
+    if (entry.kg) lines.push('Вес: ' + entry.kg + ' кг');
     if (entry.b) lines.push('Резинка: ' + entry.b);
     if (id === '30' && entry.k) lines.push(entry.k === 'walk' ? 'Вид: прогулка' : 'Вид: велотренажёр');
-    if (!main && !left && !right && (entry.marked || entry.k)) lines.push('Отмечено выполненным без числового результата');
-    return { id, meta, lines, main, left, right, kg: entry.kg || '', band: entry.b || '', cardio: entry.k || '' };
+    if (!main && !left && !right && (entry.marked || entry.k)) lines.push('Отмечено без числового результата');
+    const fact = [
+      main ? main.label : '',
+      left || right ? ('Л ' + (left ? left.label : '—') + ' / П ' + (right ? right.label : '—')) : '',
+      entry.kg ? (entry.kg + ' кг') : '',
+      entry.b || '',
+      id === '30' && entry.k ? (entry.k === 'walk' ? 'прогулка' : 'велик') : ''
+    ].filter(Boolean).join('; ');
+    return {
+      id, meta, lines, main, left, right,
+      kg: entry.kg || '', band: entry.b || '', cardio: entry.k || '',
+      titleLabel, fact: fact || (entry.marked ? 'отмечено' : '')
+    };
   }
 
   function collectRangeBounds(log, rec, feel, from, to) {
@@ -147,6 +177,13 @@ const DoctorReport = (() => {
     Object.keys(rec || {}).forEach(touch);
     (feel || []).forEach(e => touch(String(e.at || '').slice(0, 10)));
     return { min, max };
+  }
+
+  function weekStart(k) {
+    const d = parseDay(k);
+    const dow = (d.getDay() + 6) % 7; // пн=0
+    d.setDate(d.getDate() - dow);
+    return ymd(d);
   }
 
   function dynamics(WorkoutReps, units, rec, from, to, catalog) {
@@ -194,10 +231,76 @@ const DoctorReport = (() => {
     return gaps.filter(g => g.days >= 1);
   }
 
+  function buildCalendar(from, to, dayMap) {
+    const rows = [];
+    const months = [];
+    let cur = from.slice(0, 7);
+    for (let k = from; k <= to; k = addDays(k, 1)) {
+      const m = k.slice(0, 7);
+      if (m !== cur) { months.push(cur); cur = m; }
+    }
+    months.push(cur);
+    months.forEach(ym => {
+      const [y, mo] = ym.split('-').map(Number);
+      const first = ym + '-01';
+      const dim = new Date(y, mo, 0).getDate();
+      const lead = (parseDay(first).getDay() + 6) % 7;
+      const cells = [];
+      for (let i = 0; i < lead; i++) cells.push(' ');
+      for (let d = 1; d <= dim; d++) {
+        const k = ym + '-' + String(d).padStart(2, '0');
+        if (k < from || k > to) { cells.push('·'); continue; }
+        const info = dayMap[k];
+        if (!info) cells.push('·');
+        else if (info.kind === 'pause') cells.push('П');
+        else if (info.kind === 'light') cells.push('о');
+        else if (info.kind === 'train') cells.push('Т');
+        else if (info.kind === 'partial' || (info.exercises && info.exercises.length)) cells.push('н');
+        else if (info.plan === 'bike') cells.push('к');
+        else if (info.kind === 'missed') cells.push('п');
+        else cells.push('·');
+      }
+      const title = parseDay(first).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }).replace(' г.', '');
+      rows.push({
+        title: title.charAt(0).toUpperCase() + title.slice(1),
+        header: 'пн вт ср чт пт сб вс',
+        lines: []
+      });
+      for (let i = 0; i < cells.length; i += 7) {
+        rows[rows.length - 1].lines.push(cells.slice(i, i + 7).map(c => (c + ' ').slice(0, 2)).join('').trimEnd());
+      }
+    });
+    return rows;
+  }
+
+  function groupBareWeeks(days) {
+    const bare = days.filter(d => d.trained && (!d.exercises || !d.exercises.length));
+    const byWeek = {};
+    bare.forEach(d => {
+      const w = weekStart(d.date);
+      (byWeek[w] ||= { from: w, to: addDays(w, 6), days: [], marks: 0 }).days.push(d);
+      byWeek[w].marks += d.doneCount || 0;
+      if (d.date > byWeek[w].to) byWeek[w].to = d.date;
+      if (d.date < byWeek[w].from) byWeek[w].from = d.date;
+    });
+    return Object.keys(byWeek).sort().map(w => {
+      const g = byWeek[w];
+      const end = g.to < addDays(w, 6) ? g.to : addDays(w, 6);
+      return {
+        from: g.from,
+        to: end,
+        count: g.days.length,
+        marks: g.marks,
+        dates: g.days.map(d => d.date)
+      };
+    });
+  }
+
   function build(opts) {
     const WorkoutReps = opts.WorkoutReps;
     const units = opts.units || {};
     const catalog = opts.catalog || {};
+    const format = opts.format === 'detailed' ? 'detailed' : 'brief';
     const log = opts.log || {};
     const rec = opts.rec || {};
     const feelStore = opts.FeelDiary ? opts.FeelDiary.list(opts.feel) : (Array.isArray(opts.feel) ? opts.feel : []);
@@ -221,8 +324,10 @@ const DoctorReport = (() => {
     });
 
     const days = [];
+    const dayMap = {};
     let trainCount = 0, lightCount = 0, pauseCount = 0, restTrainPlan = 0, cardioDays = 0;
     const trainDayKeys = [];
+    const mismatches = [];
 
     for (let k = from; k <= to; k = addDays(k, 1)) {
       const d = parseDay(k);
@@ -236,6 +341,7 @@ const DoctorReport = (() => {
         .map(id => formatExercise(WorkoutReps, units, id, dayRec[id], catalog));
       const dayFeels = feels.filter(e => String(e.at).slice(0, 10) === k);
       const hasCardio = exercises.some(ex => ex.id === '30');
+      const doneCount = log[k] > 0 ? log[k] : 0;
 
       if (trained) {
         trainCount++;
@@ -246,8 +352,10 @@ const DoctorReport = (() => {
       if (tp === 'train' && !trained && !paused && k < today) restTrainPlan++;
       if (hasCardio) cardioDays++;
 
-      if (!trained && !paused && !exercises.length && !dayFeels.length && tp !== 'train' && tp !== 'bike') {
-        continue;
+      if (trained && doneCount > 0 && exercises.length === 0) {
+        mismatches.push({ date: k, marks: doneCount, loads: 0, note: 'зачёт есть, записей нагрузки нет' });
+      } else if (doneCount > 0 && exercises.length > 0 && doneCount !== exercises.length) {
+        mismatches.push({ date: k, marks: doneCount, loads: exercises.length, note: 'отметок и записей нагрузки разное число' });
       }
 
       let kind = 'empty';
@@ -257,29 +365,39 @@ const DoctorReport = (() => {
       else if (dayFeels.length) kind = 'feel';
       else if (tp === 'train' || tp === 'bike') kind = 'missed';
 
-      days.push({
+      const row = {
         date: k,
         plan: tp,
         kind,
         trained,
         paused,
         light: trained && isLight(d),
-        doneCount: log[k] > 0 ? log[k] : 0,
+        doneCount,
         exercises,
         feels: dayFeels.map(e => ({
           entry: e,
           line: FeelDiary ? FeelDiary.formatLine(e) : JSON.stringify(e)
         }))
-      });
+      };
+      dayMap[k] = row;
+
+      if (!trained && !paused && !exercises.length && !dayFeels.length && tp !== 'train' && tp !== 'bike') {
+        continue;
+      }
+      days.push(row);
     }
 
     const gapList = findGaps(trainDayKeys, from, to).filter(g => g.days >= 2);
     const dyn = dynamics(WorkoutReps, units, rec, from, to, catalog);
+    const bareWeeks = groupBareWeeks(days);
+    const calendar = buildCalendar(from, to, dayMap);
+    const loadDays = days.filter(d => d.exercises.length);
 
     const summary = {
       periodLabel: period.label,
       from,
       to,
+      format,
       trainCount,
       lightCount,
       pauseCount,
@@ -288,97 +406,195 @@ const DoctorReport = (() => {
       feelCount: feels.length,
       gapCount: gapList.length,
       longestGap: gapList.reduce((m, g) => Math.max(m, g.days), 0),
-      exerciseDays: days.filter(d => d.exercises.length).length,
-      noteAbsence: 'Если записи о самочувствии нет — это не значит, что боли не было.'
+      exerciseDays: loadDays.length,
+      bareTrainDays: days.filter(d => d.trained && !d.exercises.length).length,
+      mismatches,
+      noteAbsence: 'Нет записи о боли ≠ нет боли.'
     };
 
-    const text = renderText({ summary, days, gaps: gapList, dynamics: dyn, disclaimer: DISCLAIMER, FeelDiary });
-    return { period, summary, days, gaps: gapList, dynamics: dyn, feels, text, disclaimer: DISCLAIMER };
+    const model = {
+      summary, days, gaps: gapList, dynamics: dyn, feels, bareWeeks, calendar,
+      loadDays, disclaimer: DISCLAIMER, FeelDiary, format
+    };
+    const text = format === 'detailed' ? renderDetailed(model) : renderBrief(model);
+    return Object.assign({ period, text }, model);
   }
 
-  function renderText(model) {
-    const s = model.summary;
-    const lines = [];
-    lines.push('Отчёт для врача');
-    lines.push('Период: ' + s.periodLabel + ' (' + s.from + ' — ' + s.to + ')');
-    lines.push('');
-    lines.push('Краткая сводка');
-    lines.push('Тренировочных дней: ' + s.trainCount + (s.lightCount ? ' (из них облегчённых: ' + s.lightCount + ')' : ''));
-    lines.push('Дней с записанной нагрузкой: ' + s.exerciseDays);
-    lines.push('Кардио-дней с записью: ' + s.cardioDays);
-    lines.push('Пауз по болезни: ' + s.pauseCount);
-    lines.push('Пропусков плановых тренировок (без паузы): ' + s.missedPlan);
-    lines.push('Записей самочувствия: ' + s.feelCount);
+  function pad(s, n) {
+    s = String(s == null ? '' : s);
+    if (s.length > n) return s.slice(0, n - 1) + '…';
+    return s + ' '.repeat(n - s.length);
+  }
+
+  function renderSummary(lines, s) {
+    lines.push('Сводка');
+    lines.push('Тренировок: ' + s.trainCount + (s.lightCount ? ' (облегчённых ' + s.lightCount + ')' : '') +
+      ' · с записью нагрузки: ' + s.exerciseDays +
+      (s.bareTrainDays ? ' · без деталей: ' + s.bareTrainDays : ''));
+    lines.push('Паузы: ' + s.pauseCount + ' · пропуски плана: ' + s.missedPlan +
+      ' · кардио с записью: ' + s.cardioDays + ' · самочувствие: ' + s.feelCount);
     if (s.gapCount) {
-      lines.push('Перерывов без тренировки ≥2 дней: ' + s.gapCount +
-        (s.longestGap ? ', самый длинный: ' + s.longestGap + ' ' + plural(s.longestGap, 'день', 'дня', 'дней') : ''));
-    } else {
-      lines.push('Длительных перерывов (≥2 дней) в выбранном периоде не отмечено.');
+      lines.push('Перерывы ≥2 дн.: ' + s.gapCount +
+        (s.longestGap ? ', макс. ' + s.longestGap + ' ' + plural(s.longestGap, 'день', 'дня', 'дней') : ''));
+    }
+    if (s.mismatches && s.mismatches.length) {
+      const bare = s.mismatches.filter(m => m.loads === 0).length;
+      const other = s.mismatches.length - bare;
+      lines.push('Расхождения отметок и записей нагрузки: ' + s.mismatches.length +
+        (bare ? '; зачёт без деталей: ' + bare : '') +
+        (other ? '; отметок ≠ числу записей: ' + other : ''));
     }
     lines.push(s.noteAbsence);
+  }
+
+  function renderCalendar(lines, calendar) {
     lines.push('');
+    lines.push('Календарь');
+    lines.push('Т тренировка · о облегчённая · П пауза · к план кардио · п пропуск · н нагрузка без зачёта · · нет');
+    calendar.forEach(m => {
+      lines.push(m.title);
+      lines.push(m.header);
+      m.lines.forEach(row => lines.push(row));
+    });
+  }
+
+  function symptomBody(e, FeelDiary) {
+    if (!FeelDiary) return '';
+    const full = FeelDiary.formatLine(e);
+    return full.replace(/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?\s*;\s*/, '');
+  }
+
+  function renderSymptoms(lines, feels, FeelDiary) {
+    lines.push('');
+    lines.push('Симптомы');
+    if (!feels.length) {
+      lines.push('Записей самочувствия за период нет.');
+      return;
+    }
+    feels.forEach(e => {
+      lines.push(fmtDateTime(e.at) + ' — ' + symptomBody(e, FeelDiary));
+    });
+  }
+
+  function renderLoadTable(lines, loadDays) {
+    lines.push('');
+    lines.push('Нагрузки');
+    if (!loadDays.length) {
+      lines.push('Числовых записей нагрузки нет.');
+      return;
+    }
+    lines.push(pad('Дата', 11) + pad('Упражнение', 28) + pad('Факт', 22) + 'Доп.');
+    loadDays.forEach(day => {
+      day.exercises.forEach((ex, i) => {
+        const date = i ? ''.padEnd(11) : pad(fmtDate(day.date), 11);
+        const extra = [ex.kg ? ex.kg + 'кг' : '', ex.band, ex.cardio === 'walk' ? 'прогулка' : (ex.cardio === 'bike' ? 'велик' : '')].filter(Boolean).join(' ');
+        lines.push(date + pad(ex.titleLabel, 28) + pad(ex.fact || '—', 22) + extra);
+      });
+      if (day.doneCount && day.doneCount !== day.exercises.length) {
+        lines.push('  (отметок за день: ' + day.doneCount + ', в таблице: ' + day.exercises.length + ')');
+      }
+    });
+    if (loadDays.some(d => d.exercises.some(e => e.meta.titleSource === 'catalog'))) {
+      lines.push('* название по текущей программе (плановое обозначение), не снимок записи');
+    }
+  }
+
+  function renderBareWeeks(lines, bareWeeks) {
+    if (!bareWeeks.length) return;
+    lines.push('');
+    lines.push('Тренировки без подробностей');
+    bareWeeks.forEach(w => {
+      lines.push(fmtDate(w.from) + '–' + fmtDate(w.to) + ': ' + w.count + ' ' +
+        plural(w.count, 'тренировка', 'тренировки', 'тренировок') +
+        (w.marks ? ', отметок суммарно ' + w.marks : '') +
+        '; состав и нагрузка не сохранены');
+    });
+  }
+
+  function renderBrief(model) {
+    const s = model.summary;
+    const lines = [];
+    lines.push('Отчёт для врача (краткий)');
+    lines.push('Период: ' + s.periodLabel + ' (' + fmtDate(s.from) + ' — ' + fmtDate(s.to) + ')');
     lines.push(model.disclaimer);
     lines.push('');
+    renderSummary(lines, s);
+    renderCalendar(lines, model.calendar);
+    renderSymptoms(lines, model.feels, model.FeelDiary);
+    renderLoadTable(lines, model.loadDays);
+    renderBareWeeks(lines, model.bareWeeks);
+    if (model.gaps && model.gaps.length) {
+      lines.push('');
+      lines.push('Перерывы: ' + model.gaps.map(g =>
+        fmtDate(g.from) + '–' + fmtDate(g.to) + ' (' + g.days + ' дн.)'
+      ).join('; '));
+    }
+    return lines.join('\n');
+  }
+
+  function renderDetailed(model) {
+    const s = model.summary;
+    const lines = [];
+    lines.push('Отчёт для врача (подробный)');
+    lines.push('Период: ' + s.periodLabel + ' (' + fmtDate(s.from) + ' — ' + fmtDate(s.to) + ')');
+    lines.push(model.disclaimer);
+    lines.push('');
+    renderSummary(lines, s);
+    renderCalendar(lines, model.calendar);
+    renderSymptoms(lines, model.feels, model.FeelDiary);
+    renderLoadTable(lines, model.loadDays);
+    renderBareWeeks(lines, model.bareWeeks);
 
     if (model.dynamics && model.dynamics.length) {
-      lines.push('Динамика нагрузки');
+      lines.push('');
+      lines.push('Динамика');
       model.dynamics.forEach(d => {
-        lines.push(d.title + ':');
-        d.points.forEach(p => {
-          let row = '  ' + p.day + ' — ' + (p.label || '—');
-          if (p.kg) row += ', ' + p.kg + ' кг';
-          if (p.left) row += '; левая: ' + p.left;
-          if (p.right) row += '; правая: ' + p.right;
-          lines.push(row);
-        });
+        lines.push(d.title + ': ' + d.points.map(p =>
+          fmtDate(p.day) + ' ' + (p.label || '—') +
+          (p.kg ? ', ' + p.kg + ' кг' : '') +
+          (p.left || p.right ? ' (Л ' + (p.left || '—') + ' / П ' + (p.right || '—') + ')' : '')
+        ).join('; '));
       });
-      lines.push('');
     }
 
-    if (model.gaps && model.gaps.length) {
-      lines.push('Дни без тренировок и перерывы');
-      model.gaps.forEach(g => {
-        lines.push('  ' + g.from + ' — ' + g.to + ' (' + g.days + ' ' + plural(g.days, 'день', 'дня', 'дней') + ')');
-      });
+    if (model.summary.mismatches && model.summary.mismatches.length) {
       lines.push('');
+      lines.push('Расхождения по дням');
+      model.summary.mismatches.forEach(m => {
+        lines.push(fmtDate(m.date) + ' — отметок ' + m.marks + ', записей ' + m.loads + ' (' + m.note + ')');
+      });
     }
 
+    lines.push('');
     lines.push('Подробная хронология');
-    if (!model.days.length) {
-      lines.push('За выбранный период записей нет.');
-    }
+    if (!model.days.length) lines.push('За выбранный период записей нет.');
     model.days.forEach(day => {
+      if (day.trained && !day.exercises.length && model.format === 'detailed') {
+        // already in bare weeks; still show short line if has feels/pause extras
+      }
       const flags = [];
       if (day.kind === 'train') flags.push('тренировка');
-      if (day.kind === 'light') flags.push('облегчённая тренировка');
+      if (day.kind === 'light') flags.push('облегчённая');
       if (day.kind === 'pause') flags.push('пауза');
-      if (day.kind === 'partial') flags.push('есть нагрузка, день не засчитан как тренировка');
-      if (day.kind === 'missed') flags.push('плановый день без зачёта');
-      if (day.kind === 'feel') flags.push('только самочувствие');
-      if (day.plan === 'bike') flags.push('по плану: кардио');
-      if (day.plan === 'train') flags.push('по плану: тренировка');
-      if (day.doneCount) flags.push('отметок упражнений: ' + day.doneCount);
+      if (day.kind === 'partial') flags.push('нагрузка без зачёта');
+      if (day.kind === 'missed') flags.push('пропуск плана');
+      if (day.doneCount) flags.push('отметок ' + day.doneCount);
       lines.push('');
-      lines.push(day.date + (flags.length ? ' — ' + flags.join('; ') : ''));
+      lines.push(fmtDate(day.date) + (flags.length ? ' — ' + flags.join('; ') : ''));
       if (day.exercises.length) {
         day.exercises.forEach(ex => {
           ex.lines.forEach((ln, i) => lines.push((i ? '    ' : '  • ') + ln));
         });
       } else if (day.trained) {
-        lines.push('  • Состав упражнений и числовые результаты за этот день не сохранены.');
+        lines.push('  • Состав и числовая нагрузка не сохранены.');
       }
       if (day.feels.length) {
-        lines.push('  Самочувствие:');
-        day.feels.forEach(f => lines.push('  • ' + f.line));
+        day.feels.forEach(f => lines.push('  • самочувствие: ' + symptomBody(f.entry, model.FeelDiary)));
       }
     });
-
-    lines.push('');
-    lines.push('Конец отчёта.');
     return lines.join('\n');
   }
 
-  /* Снимок описания упражнения из карточки — чтобы отчёт не зависел от поздних правок программы. */
   function snapshotFromCard(card) {
     if (!card) return null;
     const title = (card.querySelector('.card-title') && card.querySelector('.card-title').textContent || '').trim();
@@ -413,8 +629,9 @@ const DoctorReport = (() => {
   }
 
   return {
-    DISCLAIMER, ymd, addDays, resolvePeriod, build, renderText, snapshotFromCard,
-    ensureSnapshot, catalogFromDom, hasActual, formatExercise, dynamics, findGaps
+    DISCLAIMER, ymd, addDays, resolvePeriod, build, renderBrief, renderDetailed,
+    snapshotFromCard, ensureSnapshot, catalogFromDom, hasActual, formatExercise,
+    dynamics, findGaps, fmtDate, fmtDateTime, groupBareWeeks, buildCalendar
   };
 })();
 
