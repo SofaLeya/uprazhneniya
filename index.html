@@ -162,6 +162,18 @@
     font-size: 14px;
     font-weight: 900;
   }
+  .card-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .skip-btn{background:none;border:0;padding:4px 2px;margin:0;color:var(--text-dim);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+  .skip-btn:hover,.skip-btn:focus-visible{color:var(--accent);outline:none}
+  .card.skipped{padding:10px 14px;opacity:.92;border-style:dashed}
+  .card.skipped .card-head,.card.skipped .card-body{display:none}
+  .skip-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:13px;line-height:1.35;color:var(--text-dim)}
+  .skip-tag{color:#f0c674;font-weight:600;font-size:12px}
+  .adapt-banner{display:none;margin:8px 0 0;padding:8px 12px;border-radius:12px;border:1px solid var(--card-border);background:rgba(240,198,116,.08);color:var(--text);font-size:13px;line-height:1.35;cursor:pointer;text-align:left;width:100%}
+  .adapt-banner:not([hidden]){display:block}
+  .adapt-banner b{color:#f0c674;font-weight:700}
+  .wd.ok.ad i,.wd.ad.ok{color:#f0c674}
+  .wd.ok.lt i{opacity:.9}
 
   .card-body{
     margin-top: 14px;
@@ -396,6 +408,7 @@
     <p>Дыхание · спина · кор · растяжка</p>
     <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
     <div class="progress-label" id="progressLabel">0 из 20 выполнено</div>
+    <button type="button" class="adapt-banner" id="adaptBanner" hidden></button>
   </header>
 
   <div class="apknote" id="apk-note" hidden></div>
@@ -757,15 +770,15 @@
       <button type="button" onclick="document.getElementById('bk-file').click()">Восстановить из файла</button>
       <input type="file" id="bk-file" accept=".json,.txt,application/json,text/plain" hidden>
     </div>
-    <label class="swl" style="margin-top:14px"><input type="checkbox" id="feel-cloud"> <span>Включать дневник самочувствия в облачные копии (Телеграм и Яндекс Диск)</span></label>
-    <p style="margin:6px 0 0;color:var(--text-dim);font-size:13px">По умолчанию выключено. Локальные записи самочувствия и отчёт для врача работают независимо от этой настройки. Файл «Скачать копию» всегда содержит полный локальный снимок.</p>
+    <label class="swl" style="margin-top:14px"><input type="checkbox" id="feel-cloud"> <span>Включать дневник самочувствия и причины пропуска упражнений в облачные копии (Телеграм и Яндекс Диск)</span></label>
+    <p style="margin:6px 0 0;color:var(--text-dim);font-size:13px">По умолчанию выключено. Локальные записи самочувствия, исключения упражнений и отчёт для врача работают независимо от этой настройки. Файл «Скачать копию» всегда содержит полный локальный снимок.</p>
     <h4 style="margin:14px 0 6px;color:var(--accent)">Яндекс Диск</h4>
     <div class="ydsync-box"></div>
     <h4 style="margin:14px 0 6px;color:var(--accent)">Копии в Телеграм</h4>
     <div class="tgbk-box"></div>
   </details>
 
-  <footer>Нажимай на карточку, чтобы отметить упражнение выполненным ✓ Отметки сбрасываются каждый день, тренировкой считается день, где выполнено 10 из 16 (по вт и чт: 5 из 6, включая велотренажёр).<br>Силовые упражнения — без боли и без задержки дыхания. Если что-то отдаёт в поясницу, пропусти шаг.<br>Резинку бери самую лёгкую; если появляется боль — пропусти упражнение.</footer>
+  <footer>Нажимай на карточку, чтобы отметить упражнение выполненным ✓ Отметки сбрасываются каждый день, тренировкой считается день, где выполнено 60% обязательных упражнений (по вт и чт: 5 из 6, включая велотренажёр). При временных исключениях порог считается от оставшихся.<br>Силовые упражнения — без боли и без задержки дыхания. Если что-то отдаёт в поясницу, пропусти шаг кнопкой «Пропустить».<br>Резинку бери самую лёгкую; если появляется боль — пропусти упражнение.</footer>
 </div>
 
 <div class="sheet" id="app-sheet" hidden>
@@ -778,7 +791,9 @@
 <script src="ydsync.js"></script>
 <script src="reps.js?v=26"></script>
 <script src="feel.js?v=2"></script>
-<script src="report.js?v=3"></script>
+<script src="train.js?v=1"></script>
+<script src="adapt.js?v=1"></script>
+<script src="report.js?v=4"></script>
 <script src="pdf-font.js?v=1"></script>
 <script src="report-pdf.js?v=3"></script>
 <script>
@@ -795,15 +810,23 @@ const RECKEY = 'back-routine-rec-v1';      // {день: {id: {n, b, kg, k, titl
 const FEELKEY = 'back-routine-feel-v1';    // дневник самочувствия (массив записей)
 const FEELCLOUDKEY = 'back-routine-feel-cloud-v1'; // согласие на облако: Telegram/Яндекс (по умолчанию выкл.)
 const DUMBKEY = 'back-routine-dumb-v1';    // есть гантели
-const NEED = 0.6; // доля упражнений, после которой день считается тренировкой
+const SKIPKEY = (typeof AdaptSkip!=='undefined' && AdaptSkip.KEY) || 'back-routine-skip-v1';
+const SKIPPRIVKEY = (typeof AdaptSkip!=='undefined' && AdaptSkip.PRIVKEY) || 'back-routine-skip-priv-v1';
+const NEED = (typeof WorkoutCredit!=='undefined' && WorkoutCredit.NEED) || 0.6; // доля обязательных для зачёта
 function feelLoad(){ return (typeof FeelDiary!=='undefined') ? FeelDiary.migrate(lget(FEELKEY, [])) : []; }
 function feelSave(list){ return lset(FEELKEY, list); }
 function feelCloudOn(){ return !!lget(FEELCLOUDKEY, false); }
+function skipLoad(){ return (typeof AdaptSkip!=='undefined') ? AdaptSkip.migrate(lget(SKIPKEY, {})) : {active:{},days:{}}; }
+function skipPrivLoad(){ return (typeof AdaptSkip!=='undefined') ? AdaptSkip.migratePriv(lget(SKIPPRIVKEY, {})) : {active:{},days:{}}; }
+function skipSave(store){ return lset(SKIPKEY, store); }
+function skipPrivSave(priv){ return lset(SKIPPRIVKEY, priv); }
 const ydsExclude = [];
 function syncFeelCloudExclude(){
-  const i = ydsExclude.indexOf(FEELKEY);
-  if(feelCloudOn()){ if(i >= 0) ydsExclude.splice(i, 1); }
-  else if(i < 0) ydsExclude.push(FEELKEY);
+  [FEELKEY, SKIPPRIVKEY].forEach(key => {
+    const i = ydsExclude.indexOf(key);
+    if(feelCloudOn()){ if(i >= 0) ydsExclude.splice(i, 1); }
+    else if(i < 0) ydsExclude.push(key);
+  });
 }
 syncFeelCloudExclude();
 function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -811,14 +834,54 @@ const KEY = DONEP + ymd(new Date());
 function lget(k, def){ try{ const v = JSON.parse(localStorage.getItem(k)); return v==null ? def : v; }catch(e){ return def; } }
 function lset(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 function load(){ return lget(KEY, []); }
+function mandatoryIds(d){
+  const day = d || new Date();
+  if(planOf(day)==='bike') return BIKE_SHOW.map(String);
+  return [...document.querySelectorAll('.card:not([data-bike]):not([data-opt])')].map(c => c.dataset.id);
+}
+function creditDoneIds(ids, d){
+  const man = new Set(mandatoryIds(d));
+  const skipped = new Set((typeof AdaptSkip!=='undefined') ? AdaptSkip.activeIds(skipLoad(), d||new Date()) : []);
+  return ids.filter(id => man.has(String(id)) && !skipped.has(String(id)));
+}
+function writeTodayMeta(doneCredit){
+  if(typeof AdaptSkip==='undefined') return;
+  const now = new Date(), k = ymd(now);
+  let store = skipLoad(), priv = skipPrivLoad();
+  const man = mandatoryIds(now);
+  const excl = man.filter(id => AdaptSkip.isActive(store, id, now));
+  const planType = planOf(now)==='bike' ? 'bike' : 'train';
+  if(!excl.length){
+    store = AdaptSkip.setDayMeta(store, k, { excluded:[], available: man.length, need: WorkoutCredit.baseNeed(planType, TOTAL, NEED), done: doneCredit, adapted:false });
+    priv = AdaptSkip.setDayPriv(priv, k, null);
+  } else {
+    const available = man.length - excl.length;
+    const needRaw = WorkoutCredit.needFor({ planType: planType, total: TOTAL, needRatio: NEED, available: available });
+    const need = needRaw == null ? 0 : needRaw;
+    const titles = {};
+    excl.forEach(id => {
+      const c = document.querySelector('.card[data-id="'+id+'"]');
+      titles[id] = (c && c.querySelector('.card-title') && c.querySelector('.card-title').textContent.trim()) || ('Упражнение '+id);
+    });
+    store = AdaptSkip.setDayMeta(store, k, {
+      excluded: excl, available: available, need: need, done: doneCredit, adapted: true, planType: planType, titles: titles
+    });
+    const p = AdaptSkip.migratePriv(priv), byId = {};
+    excl.forEach(id => { if(p.active[id]) byId[id] = p.active[id]; });
+    priv = AdaptSkip.setDayPriv(priv, k, byId);
+  }
+  skipSave(store); skipPrivSave(priv);
+}
 function save(manualIds = []){
-  const ids = [...document.querySelectorAll('.card.done')].map(c => c.dataset.id);
+  const ids = [...document.querySelectorAll('.card.done:not(.skipped)')].map(c => c.dataset.id);
   lset(KEY, ids);
+  const now = new Date(), creditIds = creditDoneIds(ids, now);
   const log = lget(LKEY, {});
-  log[ymd(new Date())] = ids.length;
+  log[ymd(now)] = creditIds.length;
   lset(LKEY, log);
+  writeTodayMeta(creditIds.length);
   // кардио: отметка велика / прогулки остаётся в журнале навсегда
-  const rec = lget(RECKEY, {}), dk = ymd(new Date()), r30 = (rec[dk]||{})['30'];
+  const rec = lget(RECKEY, {}), dk = ymd(now), r30 = (rec[dk]||{})['30'];
   let changed = false;
   manualIds.forEach(id => {
     const entry = rec[dk]?.[id];
@@ -834,11 +897,14 @@ function save(manualIds = []){
   if(changed) lset(RECKEY, rec);
 }
 function setCardDone(card, done){
+  if(card.classList.contains('skipped')) done = false;
   card.classList.toggle('done', done);
-  card.querySelector('.checkbox').classList.toggle('checked', done);
+  const cb = card.querySelector('.checkbox');
+  if(cb) cb.classList.toggle('checked', done);
 }
 function toggleCard(headEl){
   const card = headEl.closest('.card');
+  if(card.classList.contains('skipped')) return;
   setCardDone(card, !card.classList.contains('done'));
   updateProgress();
   save([card.dataset.id]);
@@ -852,15 +918,31 @@ function resetAll(){
   renderToday();
 }
 function updateProgress(){
-  const total = document.querySelectorAll('.card:not(.hide)').length;
-  const done = document.querySelectorAll('.card.done:not(.hide)').length;
-  document.getElementById('progressFill').style.width = Math.round(done/total*100) + '%';
-  document.getElementById('progressLabel').textContent = done + ' из ' + total + ' выполнено';
+  const now = new Date();
+  const man = mandatoryIds(now);
+  const skipped = man.filter(id => typeof AdaptSkip!=='undefined' && AdaptSkip.isActive(skipLoad(), id, now));
+  const available = Math.max(0, man.length - skipped.length);
+  const done = creditDoneIds([...document.querySelectorAll('.card.done')].map(c => c.dataset.id), now).length;
+  const fill = available ? Math.round(done/available*100) : 0;
+  document.getElementById('progressFill').style.width = fill + '%';
+  document.getElementById('progressLabel').textContent = (typeof WorkoutCredit!=='undefined')
+    ? WorkoutCredit.progressLabel(done, available, skipped.length)
+    : (done + ' из ' + available + ' выполнено');
+  const ban = document.getElementById('adaptBanner');
+  if(ban){
+    if(skipped.length){
+      ban.hidden = false;
+      ban.innerHTML = '<b>Адаптированная тренировка</b> · исключено '+skipped.length;
+    } else ban.hidden = true;
+  }
   refreshGroups();
 }
 function groupCards(t){
   const r = []; let n = t.nextElementSibling;
-  while(n && !n.classList.contains('group-title')){ if(n.classList.contains('card') && !n.classList.contains('hide')) r.push(n); n = n.nextElementSibling; }
+  while(n && !n.classList.contains('group-title')){
+    if(n.classList.contains('card') && !n.classList.contains('hide') && !n.classList.contains('skipped')) r.push(n);
+    n = n.nextElementSibling;
+  }
   return r;
 }
 function refreshGroups(){
@@ -920,8 +1002,30 @@ const WED = { // среда: самый тяжёлый день, подходо�
   24:'Облегчённый день: 1–2 подхода по 8 раз.'
 };
 let showAll = false;
-function needFor(d){ return planOf(d)==='bike' ? 5 : Math.ceil(TOTAL*NEED); }
-function isTrained(log, d){ return (log[ymd(d)]||0) >= needFor(d); }
+function creditPlanType(d){ return planOf(d)==='bike' ? 'bike' : 'train'; }
+function needFor(d){
+  const k = ymd(d), meta = (typeof AdaptSkip!=='undefined') ? AdaptSkip.dayMeta(skipLoad(), k) : null;
+  const opts = { planType: creditPlanType(d), total: TOTAL, needRatio: NEED, dayMeta: meta };
+  if(!meta && k === ymd(new Date()) && typeof AdaptSkip!=='undefined'){
+    const man = mandatoryIds(d);
+    const excl = man.filter(id => AdaptSkip.isActive(skipLoad(), id, k)).length;
+    if(excl) opts.available = man.length - excl;
+  }
+  if(typeof WorkoutCredit!=='undefined') return WorkoutCredit.needFor(opts);
+  return planOf(d)==='bike' ? 5 : Math.ceil(TOTAL*NEED);
+}
+function isTrained(log, d){
+  const k = ymd(d), meta = (typeof AdaptSkip!=='undefined') ? AdaptSkip.dayMeta(skipLoad(), k) : null;
+  const opts = { planType: creditPlanType(d), total: TOTAL, needRatio: NEED, dayMeta: meta };
+  if(!meta && k === ymd(new Date()) && typeof AdaptSkip!=='undefined'){
+    const man = mandatoryIds(d);
+    const excl = man.filter(id => AdaptSkip.isActive(skipLoad(), id, k)).length;
+    if(excl) opts.available = man.length - excl;
+  }
+  if(typeof WorkoutCredit!=='undefined') return WorkoutCredit.isTrained(log, d, opts);
+  const need = needFor(d);
+  return need != null && (log[ymd(d)]||0) >= need;
+}
 function sickStart(){ return lget(SKEY, null); }
 function isPaused(log, d){ const k=ymd(d), s=sickStart(); return log[k]===-1 || (s && k>=s && !isTrained(log,d)); }
 function setSick(on){
@@ -954,8 +1058,8 @@ function applyDay(){
     if(!row.dataset.orig) row.dataset.orig = row.innerHTML;
     row.innerHTML = (light && WED[c.dataset.id]) ? '<b>Подходы:</b> '+WED[c.dataset.id] : row.dataset.orig;
   });
-  let n = 0; // номера по порядку видимых карточек
-  document.querySelectorAll('.card:not(.hide) .num').forEach(x => { if(!isNaN(+x.textContent)) x.textContent = ++n; });
+  let n = 0; // номера по порядку видимых карточек (исключённые свёрнуты отдельно)
+  document.querySelectorAll('.card:not(.hide):not(.skipped) .num').forEach(x => { if(!isNaN(+x.textContent)) x.textContent = ++n; });
 }
 function toggleAll(){ showAll = !showAll; applyDay(); updateProgress(); renderToday(); }
 function markDay(k){
@@ -1088,9 +1192,95 @@ document.addEventListener('DOMContentLoaded', function(){
 });
 function plural(n,a,b,c){ const m10=n%10, m100=n%100; return m10===1&&m100!==11 ? a : m10>=2&&m10<=4&&(m100<12||m100>14) ? b : c; }
 function escH(x){ return String(x==null?'':x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]); }
-function refreshAll(){ applyDay(); updateProgress(); renderToday(); }
+function refreshAll(){ applyDay(); applySkips(); updateProgress(); renderToday(); }
 function setLight(){ const m = lget(LIGHTKEY,{}), k = ymd(new Date()); if(m[k]) delete m[k]; else m[k] = 1; lset(LIGHTKEY, m); refreshAll(); }
 function moveTo(to, from){ const m = moves(); if(from) m[to] = from; else delete m[to]; lset(MOVEKEY, m); refreshAll(); }
+function applySkips(){
+  if(typeof AdaptSkip==='undefined') return;
+  const now = new Date(), store = skipLoad();
+  document.querySelectorAll('.card[data-id]').forEach(card => {
+    const id = card.dataset.id, on = AdaptSkip.isActive(store, id, now);
+    card.classList.toggle('skipped', on);
+    let row = card.querySelector('.skip-row');
+    if(on){
+      setCardDone(card, false);
+      if(!row){ row = document.createElement('div'); row.className = 'skip-row'; card.insertBefore(row, card.firstChild); }
+      const title = ((card.querySelector('.card-title')||{}).textContent||'').trim() || ('№'+id);
+      row.innerHTML = '<span class="skip-tag">Временно исключено</span><span>'+escH(title)+'</span>'+
+        '<button type="button" class="linkbtn" data-skip-restore="'+escH(id)+'">Восстановить</button>';
+    } else if(row) row.remove();
+  });
+}
+function openSkipSheet(id){
+  if(typeof AdaptSkip==='undefined') return;
+  const card = document.querySelector('.card[data-id="'+id+'"]');
+  const title = ((card && card.querySelector('.card-title'))||{}).textContent || ('Упражнение '+id);
+  const reasons = Object.keys(AdaptSkip.REASONS).map(k =>
+    '<label class="swl"><input type="radio" name="skip-reason" value="'+k+'"'+(k==='pain'?' checked':'')+'> <span>'+escH(AdaptSkip.REASONS[k])+'</span></label>'
+  ).join('');
+  const periods = Object.keys(AdaptSkip.PERIODS).map(k =>
+    '<label class="swl"><input type="radio" name="skip-period" value="'+k+'"'+(k==='today'?' checked':'')+'> <span>'+escH(AdaptSkip.PERIODS[k].label)+'</span></label>'
+  ).join('');
+  sheetOpen(
+    '<h2 id="app-sheet-title">Пропустить упражнение</h2>'+
+    '<p class="lead">'+escH(title)+'. Упражнение останется в программе, но временно не будет учитываться в зачёте.</p>'+
+    '<div class="period-grid" style="margin-bottom:10px"><div class="stat" style="margin:0 0 6px">Причина</div>'+reasons+'</div>'+
+    '<label class="fld"><span>Комментарий (необязательно)</span><textarea name="skip-note" id="skip-note" rows="2" placeholder="кратко, по желанию"></textarea></label>'+
+    '<div class="period-grid" style="margin:12px 0 10px"><div class="stat" style="margin:0 0 6px">Период исключения</div>'+periods+'</div>'+
+    '<div class="sheet-actions"><button type="button" class="greybtn" data-skip-save="'+escH(id)+'">Исключить</button> '+
+    '<button type="button" class="greybtn" data-sheet="close">Отмена</button></div>',
+    'skip-form'
+  );
+}
+function openAdaptManage(){
+  if(typeof AdaptSkip==='undefined') return;
+  const now = new Date(), store = skipLoad(), priv = skipPrivLoad();
+  const ids = AdaptSkip.activeIds(store, now);
+  if(!ids.length){ sheetClose(); return; }
+  const list = ids.map(id => {
+    const card = document.querySelector('.card[data-id="'+id+'"]');
+    const title = ((card && card.querySelector('.card-title'))||{}).textContent || ('Упражнение '+id);
+    const ent = store.active[id] || {};
+    const pr = (priv.active && priv.active[id]) || {};
+    const until = ent.until == null ? 'до ручного восстановления' : ('до '+ent.until.slice(8,10)+'.'+ent.until.slice(5,7));
+    const why = [AdaptSkip.reasonLabel(pr.reason), pr.note].filter(Boolean).join(' — ');
+    return '<div class="feel-item"><div class="meta"><b>'+escH(title)+'</b><br>'+escH(until)+(why?' · '+escH(why):'')+'</div>'+
+      '<div class="acts"><button type="button" data-skip-restore="'+escH(id)+'">Восстановить</button></div></div>';
+  }).join('');
+  sheetOpen(
+    '<h2 id="app-sheet-title">Адаптированная тренировка</h2>'+
+    '<p class="lead">Исключённые упражнения не считаются выполненными и не входят в порог зачёта.</p>'+
+    '<div class="feel-list">'+list+'</div>'+
+    '<div class="sheet-actions"><button type="button" class="greybtn" data-sheet="close">Закрыть</button></div>',
+    'skip-manage'
+  );
+}
+function confirmSkip(id){
+  const reasonEl = document.querySelector('#app-sheet-card input[name="skip-reason"]:checked');
+  const periodEl = document.querySelector('#app-sheet-card input[name="skip-period"]:checked');
+  const noteEl = document.getElementById('skip-note');
+  const next = AdaptSkip.skip(skipLoad(), skipPrivLoad(), id, {
+    from: ymd(new Date()),
+    reason: reasonEl && reasonEl.value,
+    period: periodEl && periodEl.value,
+    note: noteEl && noteEl.value
+  });
+  skipSave(next.store); skipPrivSave(next.priv);
+  sheetClose();
+  applySkips();
+  updateProgress();
+  save([id]);
+  renderToday();
+}
+function restoreSkip(id){
+  const next = AdaptSkip.restore(skipLoad(), skipPrivLoad(), id);
+  skipSave(next.store); skipPrivSave(next.priv);
+  applySkips();
+  updateProgress();
+  save([id]);
+  renderToday();
+  if(sheetMode==='skip-manage') openAdaptManage();
+}
 
 /* история: календарь на месяц */
 let histM = 0;
@@ -1103,13 +1293,22 @@ function monthHtml(now, log){
   ['пн','вт','ср','чт','пт','сб','вс'].forEach(x => h += '<div class="mwd">'+x+'</div>');
   const lead = (vm.getDay()+6)%7, dim = new Date(vm.getFullYear(), vm.getMonth()+1, 0).getDate();
   for(let i=0;i<lead;i++) h += '<div></div>';
-  let plan=0, done=0, light=0, pause=0, cardio=0, bikeSec=0, walkSec=0;
+  let plan=0, done=0, light=0, adapted=0, pause=0, cardio=0, bikeSec=0, walkSec=0;
   for(let d=1; d<=dim; d++){
     const dt = new Date(vm.getFullYear(), vm.getMonth(), d), k = ymd(dt), tp = planOf(dt), fut = k>tk, isNow = k===tk;
     const tr = isTrained(log,dt), ps = !tr && isPaused(log,dt), r30 = (rec[k]||{})['30'];
+    const meta = (typeof AdaptSkip!=='undefined') ? AdaptSkip.dayMeta(skipLoad(), k) : null;
+    const ad = !!(tr && meta && meta.adapted && (meta.excluded||[]).length);
+    const lt = !!(tr && isLight(dt));
     let mark = '';
     if(!fut){
-      if(tp==='train'){ if(tr){ mark = '✓'; done++; if(isLight(dt)) light++; } if(!ps && (k<tk || tr)) plan++; }
+      if(tp==='train'){
+        if(tr){
+          mark = ad && lt ? '✧' : ad ? '✦' : lt ? '∼' : '✓';
+          done++; if(lt) light++; if(ad) adapted++;
+        }
+        if(!ps && (k<tk || tr)) plan++;
+      }
       if(ps){ mark = '🤒'; if(tp==='train') pause++; }
       if(r30 && (recHasResult('30',r30) || r30.marked || (!r30.n && r30.k))){
         cardio++;
@@ -1117,21 +1316,22 @@ function monthHtml(now, log){
         if(r30.k==='walk') walkSec += seconds; else bikeSec += seconds;
         if(!mark) mark = r30.k==='walk' ? '🚶' : '🚴';
       }
-      else if(!r30 && tp==='bike' && tr){ cardio++; if(!mark) mark = '🚴'; }
+      else if(!r30 && tp==='bike' && tr){ cardio++; if(!mark) mark = ad ? '✦' : '🚴'; }
     }
     if(tp==='moved' && !mark) mark = '↪';
     const past = !fut && !isNow;
-    const cls = 'wd'+(tr?' ok':'')+(tp==='train'?' plan':'')+(isNow?' now':'')+(ps?' pz':'')+(past?' past':'')+(fut?' fut':'');
-    h += '<div class="'+cls+'"'+(past?' onclick="markDay(\''+k+'\')"':'')+' title="'+escH(descOf(dt))+'"><i><small>'+d+'</small>'+mark+'</i></div>';
+    const cls = 'wd'+(tr?' ok':'')+(tp==='train'?' plan':'')+(isNow?' now':'')+(ps?' pz':'')+(past?' past':'')+(fut?' fut':'')+(ad?' ad':'')+(lt?' lt':'');
+    h += '<div class="'+cls+'"'+(past?' onclick="markDay(\''+k+'\')"':'')+' title="'+escH(descOf(dt)+(ad?' · адаптированная':'')+(lt?' · облегчённая':''))+'"><i><small>'+d+'</small>'+mark+'</i></div>';
   }
   h += '</div>';
   const parts = ['Тренировок: <b>'+done+(plan>done ? ' из '+plan : '')+'</b>'];
   if(light) parts.push('облегчённых '+light);
+  if(adapted) parts.push('адаптированных '+adapted);
   if(cardio) parts.push('кардио '+cardio+' '+plural(cardio,'день','дня','дней'));
   if(bikeSec) parts.push('велик '+recTime(bikeSec,'min'));
   if(walkSec) parts.push('прогулки '+recTime(walkSec,'min'));
   if(pause) parts.push('пауз '+pause);
-  return h + '<div class="stat">'+parts.join(' · ')+'</div><div class="stat">✓ тренировка · 🚴 велик · 🚶 прогулка · 🤒 пауза · ↪ перенесена. Бирюзовая рамка - день тренировки по плану.</div>';
+  return h + '<div class="stat">'+parts.join(' · ')+'</div><div class="stat">✓ обычная · ∼ облегчённая · ✦ адаптированная · ✧ адаптированная облегчённая · 🚴 велик · 🚶 прогулка · 🤒 пауза · ↪ перенесена. Бирюзовая рамка - день тренировки по плану.</div>';
 }
 
 /* Единица результата по ID карточки. */
@@ -1566,9 +1766,10 @@ function buildDoctorReport(kind, from, to, format){
   const today = ymd(new Date());
   const period = DoctorReport.resolvePeriod(kind, from, to, today);
   return DoctorReport.build({
-    WorkoutReps, FeelDiary, units: REC_UNITS,
+    WorkoutReps, FeelDiary, WorkoutCredit, AdaptSkip, units: REC_UNITS,
     catalog: DoctorReport.catalogFromDom(document),
     log: lget(LKEY, {}), rec: lget(RECKEY, {}), feel: feelLoad(),
+    skip: skipLoad(), skipPriv: skipPrivLoad(),
     sick: sickStart(), light: lget(LIGHTKEY, {}), moves: moves(),
     plan: PLAN, total: TOTAL, needRatio: NEED, today, period,
     format: format || reportFormat || 'brief'
@@ -1626,7 +1827,12 @@ async function reportAct(act){
   } else if(act==='back'){ openReport(); }
 }
 
+document.getElementById('adaptBanner').addEventListener('click', () => openAdaptManage());
 document.addEventListener('click', e => {
+  const restore = e.target.closest('[data-skip-restore]');
+  if(restore){ e.preventDefault(); restoreSkip(restore.getAttribute('data-skip-restore')); return; }
+  const skipSaveBtn = e.target.closest('[data-skip-save]');
+  if(skipSaveBtn){ e.preventDefault(); confirmSkip(skipSaveBtn.getAttribute('data-skip-save')); return; }
   const t = e.target.closest('[data-sheet],[data-feel],[data-report-period],[data-report-act]');
   if(!t) return;
   if(t.dataset.sheet==='close'){ sheetClose(); return; }
@@ -1671,7 +1877,8 @@ function renderToday(){
   const el = document.getElementById('today'); if(!el) return;
   const now = new Date(), dow = now.getDay(), log = lget(LKEY, {});
   const need = needFor(now);
-  const doneN = document.querySelectorAll('.card.done:not(.hide)').length;
+  const doneN = creditDoneIds([...document.querySelectorAll('.card.done')].map(c => c.dataset.id), now).length;
+  const skipN = mandatoryIds(now).filter(id => typeof AdaptSkip!=='undefined' && AdaptSkip.isActive(skipLoad(), id, now)).length;
   let msg;
   const type = planOf(now), light = isLight(now), mv = moves()[ymd(now)];
   if(type==='train' && light) msg = '<b>Сегодня облегчённая тренировка.</b> '+(dow===3 && !mv ? 'Подходов меньше, чем в Пн и Пт: это самый нагруженный день.' : 'Подходов меньше, чем обычно.');
@@ -1691,10 +1898,13 @@ function renderToday(){
     for(let i=0;i<7;i++){
       const d = new Date(mon); d.setDate(mon.getDate()+i);
       const wdow = d.getDay(), t = isTrained(log,d), ps = !t && isPaused(log,d);
+      const meta = (typeof AdaptSkip!=='undefined') ? AdaptSkip.dayMeta(skipLoad(), ymd(d)) : null;
+      const ad = !!(t && meta && meta.adapted && (meta.excluded||[]).length);
+      const lt = !!(t && isLight(d));
       if(w===0 && t && planOf(d)==='train') weekN++;
       const isNow = ymd(d)===ymd(now), past = d < mon0 || (w===0 && !isNow && d < now);
-      const cls = 'wd' + (t?' ok':'') + (PLAN[wdow]==='train'?' plan':'') + (isNow?' now':'') + (past?' past':'') + (ps?' pz':'');
-      const mark = t ? '✓' : ps ? '🤒' : (PLAN[wdow]==='bike' ? '🚴' : '');
+      const cls = 'wd' + (t?' ok':'') + (PLAN[wdow]==='train'?' plan':'') + (isNow?' now':'') + (past?' past':'') + (ps?' pz':'') + (ad?' ad':'') + (lt?' lt':'');
+      const mark = t ? (ad && lt ? '✧' : ad ? '✦' : lt ? '∼' : '✓') : ps ? '🤒' : (PLAN[wdow]==='bike' ? '🚴' : '');
       cells += '<div class="'+cls+'"'+(past?' onclick="markDay(\''+ymd(d)+'\')"':'')+'><span>'+DN[wdow]+' '+d.getDate()+'</span><i>'+mark+'</i></div>';
     }
     cells += '</div>';
@@ -1707,7 +1917,7 @@ function renderToday(){
     if(isPaused(log,d) && !isTrained(log,d)) continue;
     if(isTrained(log,d)) streak++; else if(i===0) continue; else break;
   }
-  const allN = Object.keys(log).filter(k => { const d=new Date(k+'T00:00:00'); return planOf(d)==='train' && log[k] >= needFor(d); }).length;
+  const allN = Object.keys(log).filter(k => { const d=new Date(k+'T00:00:00'); return planOf(d)==='train' && isTrained(log, d); }).length;
   // лучшая серия за всё время
   let best=0, run=0;
   const keys = Object.keys(log).sort();
@@ -1766,7 +1976,7 @@ function renderToday(){
     }
   }
   let lastT = null;
-  Object.keys(log).forEach(k => { const d=new Date(k+'T00:00:00'); if(log[k] >= needFor(d) && (!lastT || k>lastT)) lastT = k; });
+  Object.keys(log).forEach(k => { const d=new Date(k+'T00:00:00'); if(isTrained(log, d) && (!lastT || k>lastT)) lastT = k; });
   const gap = lastT ? Math.round((new Date(ymd(now)+'T00:00:00') - new Date(lastT+'T00:00:00'))/86400000) : 0;
   let nextT = '';
   for(let j=1;j<=7 && !nextT;j++){ const d=new Date(now); d.setDate(d.getDate()+j); if(planOf(d)==='train') nextT = VNA[d.getDay()]; }
@@ -1812,17 +2022,34 @@ function renderToday(){
     : '<button type="button" class="greybtn" onclick="setSick(true)">🤒 Я заболела / нужна пауза</button>';
   const feelN = feelLoad().filter(e => String(e.at).slice(0,10)===ymd(now)).length;
   const feelBtn = '<button type="button" class="greybtn" onclick="openFeelDiary()">Самочувствие'+(feelN?' · сегодня '+feelN:'')+'</button>';
+  const left = (need != null && doneN < need) ? (' · до зачёта сегодня ещё '+(need-doneN)) : (need == null && skipN ? ' · зачёт недоступен: исключены все обязательные' : '');
   el.innerHTML = cheer + msg + (dayBtns ? '<div>'+dayBtns+'</div>' : '') + '<div>'+sickBtn+' '+feelBtn+'</div>' +
-    '<div class="stat">На этой неделе: '+weekN+' из 3 · серия: '+streak+' · всего: '+allN+
-    (doneN>0 && doneN<need ? ' · до зачёта сегодня ещё '+(need-doneN) : '')+'</div>' +
+    '<div class="stat">На этой неделе: '+weekN+' из 3 · серия: '+streak+' · всего: '+allN+left+
+    (skipN ? ' · исключено сегодня '+skipN : '')+'</div>' +
     planHtml(now) + '<details class="hist"'+(histOpen?' open':'')+' ontoggle="histOpen=this.open"><summary><span>🏆 История и награды'+(nextB?'<br><small style="font-weight:400;opacity:.8">следующая: '+nextB.i+' '+nextB.n+'</small>':'')+'</span></summary>'+monthHtml(now, log)+
     '<div class="sheet-actions" style="margin-top:10px"><button type="button" class="greybtn" onclick="openReport()">Отчёт для врача</button> '+
     '<button type="button" class="greybtn" onclick="openFeelDiary()">Дневник самочувствия</button></div>'+
-    '<div class="stat">Прошедший день можно отметить вручную: нажми на него (✓ → 🤒 пауза → пусто). Пауза и перенос не рвут серию. Самочувствие заполняется по желанию и не нужно для зачёта тренировки.</div>'+badges+'</details>';
+    '<div class="stat">Прошедший день можно отметить вручную: нажми на него (✓ → 🤒 пауза → пусто). Пауза и перенос не рвут серию. ✦ адаптированная, ∼ облегчённая. Самочувствие заполняется по желанию и не нужно для зачёта тренировки.</div>'+badges+'</details>';
 }
 document.querySelectorAll('.card-head').forEach(h => {
   h.setAttribute('role','button'); h.setAttribute('tabindex','0');
   h.addEventListener('keydown', e => { if(e.key==='Enter' || e.key===' '){ e.preventDefault(); toggleCard(h); } });
+  const cb = h.querySelector('.checkbox');
+  if(cb && !h.querySelector('.card-actions')){
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'skip-btn'; btn.textContent = 'Пропустить';
+    btn.setAttribute('aria-label','Пропустить упражнение');
+    btn.addEventListener('click', ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const card = h.closest('.card');
+      if(card) openSkipSheet(card.dataset.id);
+    });
+    actions.appendChild(btn);
+    actions.appendChild(cb);
+    h.appendChild(actions);
+  }
 });
 // новый день: отметки сбрасываются, история остаётся
 // новый день = новый ключ; старые ключи (и прежний общий формат) убираем, оставляем пару последних дней
@@ -1833,9 +2060,15 @@ try{
     if(k && (k==='back-routine-done-v1' || k==='back-routine-date-v1' || (k.indexOf(DONEP)===0 && !keep.has(k)))) old.push(k); }
   old.forEach(k => localStorage.removeItem(k));
 }catch(e){}
+try{
+  if(typeof AdaptSkip!=='undefined'){
+    const pruned = AdaptSkip.pruneExpired(skipLoad(), skipPrivLoad(), new Date());
+    if(pruned.changed){ skipSave(pruned.store); skipPrivSave(pruned.priv); }
+  }
+}catch(e){}
 load().forEach(id => {
   const card = document.querySelector('.card[data-id="'+id+'"]');
-  if(card){ card.classList.add('done'); card.querySelector('.checkbox').classList.add('checked'); }
+  if(card){ card.classList.add('done'); const box = card.querySelector('.checkbox'); if(box) box.classList.add('checked'); }
 });
 try{ const db = document.getElementById('dumb-on'); db.checked = dumbOn(); db.addEventListener('change', () => { lset(DUMBKEY, db.checked); refreshAll(); }); }catch(e){}
 Object.keys(REC_UNITS).forEach(id => { const c = document.querySelector('.card[data-id="'+id+'"]'); if(c) recPaint(c); });
@@ -1847,6 +2080,7 @@ try{ // нормализуем дневник самочувствия без п
   }
 }catch(e){}
 applyDay();
+applySkips();
 updateProgress();
 renderToday();
 
@@ -1857,10 +2091,14 @@ function bkCollect(forCloud){
     for(let i = 0; i < localStorage.length; i++){
       const k = localStorage.key(i);
       if(!k || !k.startsWith('back-routine-')) continue;
-      if(forCloud && k === FEELKEY && !feelCloudOn()) continue;
       data[k] = localStorage.getItem(k);
     }
   }catch(e){}
+  if(forCloud){
+    if(typeof AdaptSkip!=='undefined') return AdaptSkip.filterCloudData(data, feelCloudOn(), FEELKEY, SKIPPRIVKEY);
+    if(typeof FeelDiary!=='undefined') return FeelDiary.filterCloudData(data, feelCloudOn(), FEELKEY);
+    if(!feelCloudOn()) delete data[FEELKEY];
+  }
   return data;
 }
 function bkJson(){ const data = bkCollect(true); return Object.keys(data).length ? JSON.stringify({app:'uprazhneniya',v:1,data},null,1) : ''; }

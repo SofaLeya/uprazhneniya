@@ -49,17 +49,36 @@ const DoctorReport = (() => {
     return { from: a, to: b, label: fmtDate(a) + ' — ' + fmtDate(b) };
   }
 
-  function needFor(planOf, total, needRatio, d) {
-    return planOf(d) === 'bike' ? 5 : Math.ceil(total * needRatio);
+  function creditOpts(planOfFn, total, needRatio, d, dayMetaMap, Credit) {
+    const tp = planOfFn(d);
+    const planType = tp === 'bike' ? 'bike' : 'train';
+    const meta = dayMetaMap && dayMetaMap[ymd(d)];
+    if (Credit) {
+      return { planType: planType, total: total, needRatio: needRatio, dayMeta: meta || null };
+    }
+    return { planType: planType, total: total, needRatio: needRatio, dayMeta: meta || null };
   }
 
-  function isTrained(log, planOf, total, needRatio, d) {
-    return (log[ymd(d)] || 0) >= needFor(planOf, total, needRatio, d);
+  function needFor(planOfFn, total, needRatio, d, dayMetaMap, Credit) {
+    const opts = creditOpts(planOfFn, total, needRatio, d, dayMetaMap, Credit);
+    if (Credit) return Credit.needFor(opts);
+    if (opts.dayMeta && opts.dayMeta.need != null) {
+      return opts.dayMeta.need > 0 ? opts.dayMeta.need : null;
+    }
+    return planOfFn(d) === 'bike' ? 5 : Math.ceil(total * needRatio);
   }
 
-  function isPaused(log, sick, planOf, total, needRatio, d) {
+  function isTrained(log, planOfFn, total, needRatio, d, dayMetaMap, Credit) {
+    const opts = creditOpts(planOfFn, total, needRatio, d, dayMetaMap, Credit);
+    if (Credit) return Credit.isTrained(log, d, opts);
+    const need = needFor(planOfFn, total, needRatio, d, dayMetaMap, null);
+    if (need == null || need <= 0) return false;
+    return (log[ymd(d)] || 0) >= need;
+  }
+
+  function isPaused(log, sick, planOfFn, total, needRatio, d, dayMetaMap, Credit) {
     const k = ymd(d);
-    return log[k] === -1 || (sick && k >= sick && !isTrained(log, planOf, total, needRatio, d));
+    return log[k] === -1 || (sick && k >= sick && !isTrained(log, planOfFn, total, needRatio, d, dayMetaMap, Credit));
   }
 
   function planOfFactory(moves, plan) {
@@ -253,6 +272,8 @@ const DoctorReport = (() => {
         const info = dayMap[k];
         if (!info) cells.push('·');
         else if (info.kind === 'pause') cells.push('П');
+        else if (info.kind === 'adapted_light') cells.push('ä');
+        else if (info.kind === 'adapted') cells.push('А');
         else if (info.kind === 'light') cells.push('о');
         else if (info.kind === 'train') cells.push('Т');
         else if (info.kind === 'partial' || (info.exercises && info.exercises.length)) cells.push('н');
@@ -298,6 +319,8 @@ const DoctorReport = (() => {
 
   function build(opts) {
     const WorkoutReps = opts.WorkoutReps;
+    const Credit = opts.WorkoutCredit || (typeof WorkoutCredit !== 'undefined' ? WorkoutCredit : null);
+    const Adapt = opts.AdaptSkip || (typeof AdaptSkip !== 'undefined' ? AdaptSkip : null);
     const units = opts.units || {};
     const catalog = opts.catalog || {};
     const format = opts.format === 'detailed' ? 'detailed' : 'brief';
@@ -309,6 +332,9 @@ const DoctorReport = (() => {
     const needRatio = opts.needRatio == null ? 0.6 : opts.needRatio;
     const planOf = planOfFactory(opts.moves, plan);
     const isLight = isLightFactory(opts.moves, plan, opts.light);
+    const skipStore = Adapt ? Adapt.migrate(opts.skip) : (opts.skip && opts.skip.days ? opts.skip : { active: {}, days: opts.skip || {} });
+    const skipPriv = Adapt ? Adapt.migratePriv(opts.skipPriv) : (opts.skipPriv || { active: {}, days: {} });
+    const dayMetaMap = skipStore.days || {};
     const today = opts.today || ymd(new Date());
     const period = opts.period || resolvePeriod(opts.kind || '30', opts.from, opts.to, today);
     let from = period.from, to = period.to || today;
@@ -325,32 +351,50 @@ const DoctorReport = (() => {
 
     const days = [];
     const dayMap = {};
-    let trainCount = 0, lightCount = 0, pauseCount = 0, restTrainPlan = 0, cardioDays = 0;
+    let trainCount = 0, lightCount = 0, adaptedCount = 0, pauseCount = 0, restTrainPlan = 0, cardioDays = 0;
     const trainDayKeys = [];
     const mismatches = [];
+    const excludedSummary = [];
 
     for (let k = from; k <= to; k = addDays(k, 1)) {
       const d = parseDay(k);
       const tp = planOf(d);
-      const trained = isTrained(log, planOf, total, needRatio, d);
-      const paused = !trained && isPaused(log, opts.sick, planOf, total, needRatio, d);
+      const meta = dayMetaMap[k] || null;
+      const trained = isTrained(log, planOf, total, needRatio, d, dayMetaMap, Credit);
+      const paused = !trained && isPaused(log, opts.sick, planOf, total, needRatio, d, dayMetaMap, Credit);
       const dayRec = rec[k] || {};
+      const excludedIds = new Set((meta && meta.excluded) || []);
       const exercises = Object.keys(dayRec)
-        .filter(id => hasActual(WorkoutReps, units, id, dayRec[id]))
+        .filter(id => !excludedIds.has(String(id)) && hasActual(WorkoutReps, units, id, dayRec[id]))
         .sort((a, b) => Number(a) - Number(b) || (a < b ? -1 : 1))
         .map(id => formatExercise(WorkoutReps, units, id, dayRec[id], catalog));
       const dayFeels = feels.filter(e => String(e.at).slice(0, 10) === k);
       const hasCardio = exercises.some(ex => ex.id === '30');
       const doneCount = log[k] > 0 ? log[k] : 0;
+      const adapted = !!(meta && meta.adapted && (meta.excluded || []).length);
+      const light = trained && isLight(d);
+      const excluded = Adapt
+        ? Adapt.mergePrivIntoExcluded(skipStore, skipPriv, k)
+        : (meta && meta.excluded || []).map(id => ({
+          id: String(id),
+          title: (meta.titles && meta.titles[id]) || ('Упражнение ' + id),
+          reason: '',
+          reasonLabel: '',
+          note: ''
+        }));
 
       if (trained) {
         trainCount++;
         trainDayKeys.push(k);
-        if (isLight(d)) lightCount++;
+        if (light) lightCount++;
+        if (adapted) adaptedCount++;
       }
       if (paused) pauseCount++;
       if (tp === 'train' && !trained && !paused && k < today) restTrainPlan++;
       if (hasCardio) cardioDays++;
+      if (excluded.length) {
+        excludedSummary.push({ date: k, items: excluded, trained: trained, need: meta && meta.need, available: meta && meta.available });
+      }
 
       if (trained && doneCount > 0 && exercises.length === 0) {
         mismatches.push({ date: k, marks: doneCount, loads: 0, note: 'зачёт есть, записей нагрузки нет' });
@@ -359,7 +403,10 @@ const DoctorReport = (() => {
       }
 
       let kind = 'empty';
-      if (trained) kind = isLight(d) ? 'light' : 'train';
+      if (trained && adapted && light) kind = 'adapted_light';
+      else if (trained && adapted) kind = 'adapted';
+      else if (trained && light) kind = 'light';
+      else if (trained) kind = 'train';
       else if (paused) kind = 'pause';
       else if (exercises.length) kind = 'partial';
       else if (dayFeels.length) kind = 'feel';
@@ -371,8 +418,12 @@ const DoctorReport = (() => {
         kind,
         trained,
         paused,
-        light: trained && isLight(d),
+        light: light,
+        adapted: adapted,
         doneCount,
+        need: meta && meta.need,
+        available: meta && meta.available,
+        excluded,
         exercises,
         feels: dayFeels.map(e => ({
           entry: e,
@@ -381,7 +432,7 @@ const DoctorReport = (() => {
       };
       dayMap[k] = row;
 
-      if (!trained && !paused && !exercises.length && !dayFeels.length && tp !== 'train' && tp !== 'bike') {
+      if (!trained && !paused && !exercises.length && !dayFeels.length && !excluded.length && tp !== 'train' && tp !== 'bike') {
         continue;
       }
       days.push(row);
@@ -400,6 +451,7 @@ const DoctorReport = (() => {
       format,
       trainCount,
       lightCount,
+      adaptedCount,
       pauseCount,
       missedPlan: restTrainPlan,
       cardioDays,
@@ -408,13 +460,15 @@ const DoctorReport = (() => {
       longestGap: gapList.reduce((m, g) => Math.max(m, g.days), 0),
       exerciseDays: loadDays.length,
       bareTrainDays: days.filter(d => d.trained && !d.exercises.length).length,
+      excludedDays: excludedSummary.length,
+      excludedTotal: excludedSummary.reduce((n, x) => n + x.items.length, 0),
       mismatches,
       noteAbsence: 'Нет записи о боли ≠ нет боли.'
     };
 
     const model = {
       summary, days, gaps: gapList, dynamics: dyn, feels, bareWeeks, calendar,
-      loadDays, disclaimer: DISCLAIMER, FeelDiary, format
+      loadDays, excludedSummary, disclaimer: DISCLAIMER, FeelDiary, format
     };
     const text = format === 'detailed' ? renderDetailed(model) : renderBrief(model);
     return Object.assign({ period, text }, model);
@@ -428,11 +482,18 @@ const DoctorReport = (() => {
 
   function renderSummary(lines, s) {
     lines.push('Сводка');
-    lines.push('Тренировок: ' + s.trainCount + (s.lightCount ? ' (облегчённых ' + s.lightCount + ')' : '') +
+    lines.push('Тренировок: ' + s.trainCount +
+      (s.lightCount ? ' (облегчённых ' + s.lightCount + ')' : '') +
+      (s.adaptedCount ? ' (адаптированных ' + s.adaptedCount + ')' : '') +
       ' · с записью нагрузки: ' + s.exerciseDays +
       (s.bareTrainDays ? ' · без деталей: ' + s.bareTrainDays : ''));
     lines.push('Паузы: ' + s.pauseCount + ' · пропуски плана: ' + s.missedPlan +
       ' · кардио с записью: ' + s.cardioDays + ' · самочувствие: ' + s.feelCount);
+    if (s.adaptedCount || s.excludedTotal) {
+      lines.push('Адаптированные: ' + (s.adaptedCount || 0) +
+        ' · исключений упражнений: ' + (s.excludedTotal || 0) +
+        (s.excludedDays ? ' в ' + s.excludedDays + ' ' + plural(s.excludedDays, 'дне', 'днях', 'днях') : ''));
+    }
     if (s.gapCount) {
       lines.push('Перерывы ≥2 дн.: ' + s.gapCount +
         (s.longestGap ? ', макс. ' + s.longestGap + ' ' + plural(s.longestGap, 'день', 'дня', 'дней') : ''));
@@ -450,11 +511,39 @@ const DoctorReport = (() => {
   function renderCalendar(lines, calendar) {
     lines.push('');
     lines.push('Календарь');
-    lines.push('Т тренировка · о облегчённая · П пауза · к план кардио · п пропуск · н нагрузка без зачёта · · нет');
+    lines.push('Т тренировка · о облегчённая · А адаптированная · ä адаптированная облегчённая · П пауза · к план кардио · п пропуск · н нагрузка без зачёта · · нет');
     calendar.forEach(m => {
       lines.push(m.title);
       lines.push(m.header);
       m.lines.forEach(row => lines.push(row));
+    });
+  }
+
+  function renderExcludedBrief(lines, excludedSummary) {
+    if (!excludedSummary || !excludedSummary.length) return;
+    lines.push('');
+    lines.push('Исключённые упражнения');
+    excludedSummary.forEach(block => {
+      const names = block.items.map(it => it.title).join(', ');
+      lines.push(fmtDate(block.date) + ': ' + block.items.length + ' — ' + names);
+    });
+  }
+
+  function renderExcludedDetailed(lines, excludedSummary) {
+    if (!excludedSummary || !excludedSummary.length) return;
+    lines.push('');
+    lines.push('Исключённые упражнения (подробно)');
+    excludedSummary.forEach(block => {
+      lines.push(fmtDate(block.date) +
+        (block.trained ? ' (зачёт адаптированной)' : '') +
+        (block.need != null ? ', порог ' + block.need + ' из ' + (block.available != null ? block.available : '?') : '') +
+        ':');
+      block.items.forEach(it => {
+        const bits = [it.title];
+        if (it.reasonLabel) bits.push(it.reasonLabel);
+        if (it.note) bits.push(it.note);
+        lines.push('  • ' + bits.join(' — '));
+      });
     });
   }
 
@@ -520,6 +609,7 @@ const DoctorReport = (() => {
     lines.push('');
     renderSummary(lines, s);
     renderCalendar(lines, model.calendar);
+    renderExcludedBrief(lines, model.excludedSummary);
     renderSymptoms(lines, model.feels, model.FeelDiary);
     renderLoadTable(lines, model.loadDays);
     renderBareWeeks(lines, model.bareWeeks);
@@ -541,6 +631,7 @@ const DoctorReport = (() => {
     lines.push('');
     renderSummary(lines, s);
     renderCalendar(lines, model.calendar);
+    renderExcludedDetailed(lines, model.excludedSummary);
     renderSymptoms(lines, model.feels, model.FeelDiary);
     renderLoadTable(lines, model.loadDays);
     renderBareWeeks(lines, model.bareWeeks);
@@ -575,6 +666,8 @@ const DoctorReport = (() => {
       const flags = [];
       if (day.kind === 'train') flags.push('тренировка');
       if (day.kind === 'light') flags.push('облегчённая');
+      if (day.kind === 'adapted') flags.push('адаптированная');
+      if (day.kind === 'adapted_light') flags.push('адаптированная облегчённая');
       if (day.kind === 'pause') flags.push('пауза');
       if (day.kind === 'partial') flags.push('нагрузка без зачёта');
       if (day.kind === 'missed') flags.push('пропуск плана');
@@ -587,6 +680,14 @@ const DoctorReport = (() => {
         });
       } else if (day.trained) {
         lines.push('  • Состав и числовая нагрузка не сохранены.');
+      }
+      if (day.excluded && day.excluded.length) {
+        day.excluded.forEach(it => {
+          const bits = ['временно исключено: ' + it.title];
+          if (it.reasonLabel) bits.push(it.reasonLabel);
+          if (it.note) bits.push(it.note);
+          lines.push('  • ' + bits.join(' — '));
+        });
       }
       if (day.feels.length) {
         day.feels.forEach(f => lines.push('  • самочувствие: ' + symptomBody(f.entry, model.FeelDiary)));

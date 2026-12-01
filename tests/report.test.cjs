@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const WorkoutReps = require('../reps.js');
 const FeelDiary = require('../feel.js');
+const WorkoutCredit = require('../train.js');
+const AdaptSkip = require('../adapt.js');
 const DoctorReport = require('../report.js');
 const ReportPdf = require('../report-pdf.js');
 const PdfFont = require('../pdf-font.js');
@@ -14,12 +16,13 @@ const CATALOG = {
   8: { title: 'Птица-собака', how: 'На четвереньках', dose: '8–10 раз', bilateral: true },
   10: { title: 'Моллюск', how: 'На боку', bilateral: true },
   25: { title: 'Тяга гантели', bilateral: true },
-  30: { title: 'Велотренажёр' }
+  30: { title: 'Велотренажёр' },
+  12: { title: 'Присед у стены' }
 };
 
 function build(extra) {
   return DoctorReport.build(Object.assign({
-    WorkoutReps, FeelDiary, units: UNITS, catalog: CATALOG, plan: PLAN,
+    WorkoutReps, FeelDiary, WorkoutCredit, AdaptSkip, units: UNITS, catalog: CATALOG, plan: PLAN,
     total: 16, needRatio: 0.6, today: '2026-05-20', format: 'brief'
   }, extra));
 }
@@ -163,6 +166,89 @@ test('adding feel notes does not alter workout history', () => {
   });
   assert.equal(JSON.stringify({ log, rec }), before);
   assert.equal(report.summary.feelCount, 1);
+});
+
+test('adapted workouts count in summary and stay distinct from light; excluded are not loads', () => {
+  const log = {
+    '2026-05-18': 9, // пн адаптированная
+    '2026-05-20': 10, // ср облегчённая обычная
+    '2026-05-15': 4 // пт без зачёта при полном исключении
+  };
+  const skip = {
+    active: {},
+    days: {
+      '2026-05-18': {
+        adapted: true, excluded: ['12', '14'], available: 14, need: 9, done: 9,
+        titles: { 12: 'Присед у стены', 14: 'Гиперэкстензия' }
+      },
+      '2026-05-15': {
+        adapted: true, excluded: ['1','2','4','6','8','10','12','14','16','17','18','19','20','21','23','24'],
+        available: 0, need: 0, done: 4
+      }
+    }
+  };
+  const skipPriv = {
+    active: {},
+    days: {
+      '2026-05-18': {
+        12: { reason: 'pain', note: 'колено' },
+        14: { reason: 'doctor' }
+      }
+    }
+  };
+  const light = { '2026-05-20': 1 };
+  const rec = {
+    '2026-05-18': {
+      8: { n: '2×10', title: 'Птица-собака' },
+      12: { n: '0', title: 'Присед у стены' } // не должно попасть как нагрузка: исключено
+    }
+  };
+  const brief = build({
+    period: DoctorReport.resolvePeriod('custom', '2026-05-15', '2026-05-20', '2026-05-20'),
+    log, rec, light, skip, skipPriv, feel: []
+  });
+  assert.equal(brief.summary.trainCount, 2);
+  assert.equal(brief.summary.adaptedCount, 1);
+  assert.equal(brief.summary.lightCount, 1);
+  assert.equal(brief.summary.excludedTotal, 18);
+  assert.match(brief.text, /адаптированных 1/);
+  assert.match(brief.text, /Исключённые упражнения/);
+  assert.match(brief.text, /Присед у стены/);
+  assert.equal(brief.text.includes('0×') || /Присед у стены.*0/.test(brief.text.split('Нагрузки')[1] || ''), false);
+  const day18 = brief.days.find(d => d.date === '2026-05-18');
+  assert.equal(day18.adapted, true);
+  assert.equal(day18.kind, 'adapted');
+  assert.equal(day18.exercises.some(e => e.id === '12'), false);
+  const day15 = brief.days.find(d => d.date === '2026-05-15');
+  assert.equal(day15.trained, false);
+
+  const detailed = build({
+    period: DoctorReport.resolvePeriod('custom', '2026-05-18', '2026-05-18', '2026-05-20'),
+    log, rec, light, skip, skipPriv, feel: [], format: 'detailed'
+  });
+  assert.match(detailed.text, /адаптированная/);
+  assert.match(detailed.text, /Боль или дискомфорт/);
+  assert.match(detailed.text, /колено/);
+  assert.match(detailed.text, /Ограничение по рекомендации врача/);
+});
+
+test('adapted plus light day uses combined calendar mark and still credits streak-equivalent count', () => {
+  const log = { '2026-05-20': 9 }; // среда
+  const skip = {
+    days: {
+      '2026-05-20': { adapted: true, excluded: ['12'], available: 15, need: 9, done: 9, titles: { 12: 'Присед у стены' } }
+    }
+  };
+  const report = build({
+    period: DoctorReport.resolvePeriod('custom', '2026-05-20', '2026-05-20', '2026-05-20'),
+    log, skip, light: {}, feel: [], rec: {}
+  });
+  // среда по плану всегда облегчённая
+  assert.equal(report.summary.trainCount, 1);
+  assert.equal(report.summary.adaptedCount, 1);
+  assert.equal(report.summary.lightCount, 1);
+  assert.equal(report.days[0].kind, 'adapted_light');
+  assert.match(report.text, /ä|А/);
 });
 
 test('text PDF embeds font, paginates, numbers pages, keeps selectable markers', async () => {
