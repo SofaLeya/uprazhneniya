@@ -404,6 +404,7 @@
   .program-toolbar{margin:8px 0}
   .program-toolbar button{width:100%}
   .program-list{display:grid;gap:8px;margin:12px 0;overflow-anchor:none}
+  .program-list.is-dragging{touch-action:none}
   .program-row{display:flex;align-items:center;gap:8px;border:1px solid var(--card-border);border-radius:12px;padding:8px;background:var(--bg)}
   .program-row.dragging{outline:2px solid var(--accent);opacity:.85}
   .program-name{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
@@ -413,6 +414,8 @@
   .program-row .program-step{min-width:32px;padding:4px}
   .program-row .program-action{font-size:12px;color:var(--accent)}
   .program-flat{display:contents}
+  .sheet-card.is-program-dragging{overscroll-behavior:none;touch-action:none}
+  @media(max-width:480px){.program-row{gap:6px;padding:7px}.program-row .program-action{padding:4px 6px}}
   @media(max-width:360px){.program-row{gap:4px;padding:6px}.program-row button{padding:4px}.program-row .program-handle{min-width:40px}}
 </style>
 </head>
@@ -1097,7 +1100,10 @@ document.addEventListener('pointerdown',e=>{
   const row=h.closest('.program-row'), list=row.parentElement;
   try{list.setPointerCapture(e.pointerId);}catch(err){return;}
   programDrag={id:e.pointerId,row,list,y:e.clientY,lastY:e.clientY,moved:false,frame:0};
-  row.classList.add('dragging');e.preventDefault();
+  row.classList.add('dragging');
+  list.classList.add('is-dragging');
+  const panel=document.getElementById('app-sheet-card'); if(panel) panel.classList.add('is-program-dragging');
+  e.preventDefault();
 });
 document.addEventListener('pointermove',e=>{
   const d=programDrag;if(!d||d.id!==e.pointerId)return;
@@ -1107,11 +1113,23 @@ document.addEventListener('pointermove',e=>{
   if(!d.frame)tickProgramDrag(d);
   e.preventDefault();
 },{passive:false});
+function programDropShouldCancel(e){
+  if(!e || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return false;
+  const el=document.elementFromPoint(e.clientX, e.clientY);
+  if(!el) return true;
+  // затемнение за шитом / вне карточки — отмена жеста одним пальцем на телефоне
+  if(el.id==='app-sheet') return true;
+  const panel=document.getElementById('app-sheet-card');
+  return !!(panel && !panel.contains(el));
+}
 function finishProgramDrag(e,cancel){
   const d=programDrag;if(!d||(e&&d.id!==e.pointerId))return;
+  if(!cancel && e && e.type==='pointerup' && programDropShouldCancel(e)) cancel=true;
   programDrag=null;
   if(d.frame)cancelAnimationFrame(d.frame);
   d.row.classList.remove('dragging');
+  d.list.classList.remove('is-dragging');
+  const panel=document.getElementById('app-sheet-card'); if(panel) panel.classList.remove('is-program-dragging');
   if(d.list.hasPointerCapture(d.id))d.list.releasePointerCapture(d.id);
   if(cancel){if(sheetMode==='program'){
     const rows=new Map([...d.list.children].map(x=>[Number(x.dataset.programId),x]));
