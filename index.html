@@ -1017,11 +1017,7 @@ const programFlat = document.createElement('div');
 programFlat.className = 'program-flat';
 document.querySelector('.group-title').before(programFlat);
 function programOrder(d){
-  const key = planOf(d)==='bike' ? 'bike' : isLight(d) ? 'light' : 'train';
-  const raw = lget(PROGRAMKEY, {}) || {}, saved = raw[key];
-  if(typeof saved !== 'string') return null;
-  const ids = [...new Set(saved.split(',').filter(Boolean).map(Number))].filter(id => programCards.has(id));
-  return ids.length ? ids.concat(ORDER.filter(id => !ids.includes(id))) : null;
+  return programCustom(programKey(d));
 }
 function programKey(d){ return planOf(d)==='bike' ? 'bike' : isLight(d) ? 'light' : 'train'; }
 function programDefault(key){
@@ -1030,12 +1026,13 @@ function programDefault(key){
   return ids;
 }
 let programMode = 'train';
-function programOrderFor(key){
-  const raw = lget(PROGRAMKEY,{}) || {}, saved=raw[key];
-  if(typeof saved!=='string') return programDefault(key);
+function programCustom(key){
+  const raw=lget(PROGRAMKEY,{}) || {}, saved=raw[key];
+  if(typeof saved!=='string')return null;
   const ids=[...new Set(saved.split(',').filter(Boolean).map(Number))].filter(id=>programCards.has(id));
-  return ids.concat(ORDER.filter(id=>!ids.includes(id)));
+  return ids.length ? ids.concat(ORDER.filter(id=>!ids.includes(id))) : null;
 }
+function programOrderFor(key){return programCustom(key)||programDefault(key);}
 function programSave(ids){
   const raw=lget(PROGRAMKEY,{}) || {}, next={};
   ['train','light','bike'].forEach(k=>{if(typeof raw[k]==='string') next[k]=raw[k];});
@@ -1071,7 +1068,11 @@ function programMove(row,delta){
   const ids=programOrderFor(programMode), i=ids.indexOf(Number(row.dataset.programId)), j=i+delta;
   if(i<0||j<0||j>=ids.length)return;
   [ids[i],ids[j]]=[ids[j],ids[i]];
-  if(programSave(ids)) openProgram();
+  if(programSave(ids)){
+    if(delta<0)row.previousElementSibling.before(row);
+    else row.nextElementSibling.after(row);
+    row.querySelector('[data-program-step="'+delta+'"]').focus({preventScroll:true});
+  }
 }
 let programDrag=null;
 document.addEventListener('pointerdown',e=>{
@@ -1094,7 +1095,10 @@ document.addEventListener('pointermove',e=>{
 function finishProgramDrag(e,cancel){
   const d=programDrag;if(!d||d.id!==e.pointerId)return;
   programDrag=null;d.row.classList.remove('dragging');
-  if(cancel){if(sheetMode==='program')openProgram();return;}
+  if(cancel){if(sheetMode==='program'){
+    const rows=new Map([...d.list.children].map(x=>[Number(x.dataset.programId),x]));
+    programOrderFor(programMode).forEach(id=>d.list.append(rows.get(id)));
+  }return;}
   if(d.moved && sheetMode==='program'){
     const ids=[...d.list.children].map(x=>Number(x.dataset.programId));
     if(!programSave(ids))openProgram();
@@ -1174,8 +1178,11 @@ function applyDay(){
     if(!row.dataset.orig) row.dataset.orig = row.innerHTML;
     row.innerHTML = (light && WED[c.dataset.id]) ? '<b>Подходы:</b> '+WED[c.dataset.id] : row.dataset.orig;
   });
-  let n = 0; // номера по порядку видимых карточек (исключённые свёрнуты отдельно)
-  document.querySelectorAll('.card:not(.hide):not(.skipped) .num').forEach(x => { if(!isNaN(+x.textContent)) x.textContent = ++n; });
+  renumberCards();
+}
+function renumberCards(){
+  let n=0;
+  document.querySelectorAll('.card:not(.hide):not(.skipped) .num').forEach(x=>{if(!isNaN(+x.textContent))x.textContent=++n;});
 }
 function toggleAll(){ showAll = !showAll; applyDay(); updateProgress(); renderToday(); }
 function markDay(k){
@@ -1327,6 +1334,7 @@ function applySkips(){
         '<button type="button" class="linkbtn" data-skip-restore="'+escH(id)+'">Восстановить</button>';
     } else if(row) row.remove();
   });
+  renumberCards();
 }
 function openSkipSheet(id, fromProgram=false){
   if(typeof AdaptSkip==='undefined') return;
