@@ -1075,30 +1075,47 @@ function programMove(row,delta){
   }
 }
 let programDrag=null;
+function moveProgramDrag(d){
+  const panel=document.getElementById('app-sheet-card'), rect=panel.getBoundingClientRect();
+  const top=Math.max(0,48-(d.lastY-rect.top)), bottom=Math.max(0,48-(rect.bottom-d.lastY));
+  const before=panel.scrollTop;
+  if(top>0)panel.scrollTop-=Math.min(16,Math.ceil(top/3));
+  else if(bottom>0)panel.scrollTop+=Math.min(16,Math.ceil(bottom/3));
+  const rows=[...d.list.children].filter(x=>x!==d.row);
+  const target=rows.find(x=>{const r=x.getBoundingClientRect();return d.lastY<r.top+r.height/2;});
+  if(target){if(d.row.nextElementSibling!==target)d.list.insertBefore(d.row,target);}
+  else if(d.list.lastElementChild!==d.row)d.list.append(d.row);
+  return panel.scrollTop!==before;
+}
+function tickProgramDrag(d){
+  d.frame=0;
+  if(programDrag!==d||!d.moved||sheetMode!=='program')return;
+  if(moveProgramDrag(d))d.frame=requestAnimationFrame(()=>tickProgramDrag(d));
+}
 document.addEventListener('pointerdown',e=>{
   const h=e.target.closest('.program-handle'); if(!h||sheetMode!=='program'||programDrag||e.button!==0)return;
   const row=h.closest('.program-row'), list=row.parentElement;
-  programDrag={id:e.pointerId,row,list,handle:h,y:e.clientY,moved:false};
-  list.setPointerCapture(e.pointerId);row.classList.add('dragging');e.preventDefault();
+  try{list.setPointerCapture(e.pointerId);}catch(err){return;}
+  programDrag={id:e.pointerId,row,list,y:e.clientY,lastY:e.clientY,moved:false,frame:0};
+  row.classList.add('dragging');e.preventDefault();
 });
 document.addEventListener('pointermove',e=>{
   const d=programDrag;if(!d||d.id!==e.pointerId)return;
+  d.lastY=e.clientY;
   if(Math.abs(e.clientY-d.y)>4)d.moved=true;
   if(!d.moved)return;
-  const panel=document.getElementById('app-sheet-card'), rect=panel.getBoundingClientRect();
-  if(e.clientY<rect.top+48)panel.scrollTop-=12;else if(e.clientY>rect.bottom-48)panel.scrollTop+=12;
-  const rows=[...d.list.children].filter(x=>x!==d.row);
-  const target=rows.find(x=>e.clientY<x.getBoundingClientRect().top+x.getBoundingClientRect().height/2);
-  if(target){if(d.row.nextElementSibling!==target)d.list.insertBefore(d.row,target);}
-  else if(d.list.lastElementChild!==d.row)d.list.append(d.row);
+  if(!d.frame)tickProgramDrag(d);
   e.preventDefault();
 },{passive:false});
 function finishProgramDrag(e,cancel){
-  const d=programDrag;if(!d||d.id!==e.pointerId)return;
-  programDrag=null;d.row.classList.remove('dragging');
+  const d=programDrag;if(!d||(e&&d.id!==e.pointerId))return;
+  programDrag=null;
+  if(d.frame)cancelAnimationFrame(d.frame);
+  d.row.classList.remove('dragging');
+  if(d.list.hasPointerCapture(d.id))d.list.releasePointerCapture(d.id);
   if(cancel){if(sheetMode==='program'){
     const rows=new Map([...d.list.children].map(x=>[Number(x.dataset.programId),x]));
-    programOrderFor(programMode).forEach(id=>d.list.append(rows.get(id)));
+    programOrderFor(programMode).forEach(id=>{if(rows.has(id))d.list.append(rows.get(id));});
   }return;}
   if(d.moved && sheetMode==='program'){
     const ids=[...d.list.children].map(x=>Number(x.dataset.programId));
@@ -1784,11 +1801,13 @@ document.addEventListener('keydown', e => {
 /* ---- дневник самочувствия и отчёт для врача ---- */
 let sheetMode = null, reportDraft = null;
 function sheetClose(){
+  finishProgramDrag(null,true);
   const sh = document.getElementById('app-sheet');
   if(sh) sh.hidden = true;
   sheetMode = null;
 }
 function sheetOpen(html, mode){
+  finishProgramDrag(null,true);
   const sh = document.getElementById('app-sheet'), card = document.getElementById('app-sheet-card');
   if(!sh || !card) return;
   sheetMode = mode || null;
