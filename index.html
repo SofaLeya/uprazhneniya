@@ -1042,7 +1042,7 @@ function programSave(ids){
 }
 function applyProgramLayout(now){
   const custom=programOrder(now);
-  if(custom){custom.forEach(id=>programFlat.append(programCards.get(id).card));}
+  if(custom){custom.forEach((id,i)=>{const card=programCards.get(id).card;if(programFlat.children[i]!==card)programFlat.insertBefore(card,programFlat.children[i]||null);});}
   else{
     ORDER.forEach(id=>{const x=programCards.get(id);x.marker.after(x.card);});
   }
@@ -1124,7 +1124,7 @@ function finishProgramDrag(e,cancel){
 }
 document.addEventListener('pointerup',e=>finishProgramDrag(e,false));
 document.addEventListener('pointercancel',e=>finishProgramDrag(e,true));
-document.addEventListener('lostpointercapture',e=>finishProgramDrag(e,true));
+document.addEventListener('lostpointercapture',e=>{if(programDrag && e.target===programDrag.list)finishProgramDrag(e,true);});
 document.getElementById('program-open').addEventListener('click',()=>openProgram(programKey(new Date())));
 const WED = { // среда: самый тяжёлый день, подходов меньше
   4:'Облегчённый день: 6–8 раз на каждую ногу.',
