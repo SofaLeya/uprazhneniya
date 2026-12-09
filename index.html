@@ -1079,7 +1079,7 @@ document.addEventListener('pointerdown',e=>{
   const h=e.target.closest('.program-handle'); if(!h||sheetMode!=='program'||programDrag||e.button!==0)return;
   const row=h.closest('.program-row'), list=row.parentElement;
   programDrag={id:e.pointerId,row,list,handle:h,y:e.clientY,moved:false};
-  h.setPointerCapture(e.pointerId);row.classList.add('dragging');e.preventDefault();
+  list.setPointerCapture(e.pointerId);row.classList.add('dragging');e.preventDefault();
 });
 document.addEventListener('pointermove',e=>{
   const d=programDrag;if(!d||d.id!==e.pointerId)return;
@@ -1089,7 +1089,8 @@ document.addEventListener('pointermove',e=>{
   if(e.clientY<rect.top+48)panel.scrollTop-=12;else if(e.clientY>rect.bottom-48)panel.scrollTop+=12;
   const rows=[...d.list.children].filter(x=>x!==d.row);
   const target=rows.find(x=>e.clientY<x.getBoundingClientRect().top+x.getBoundingClientRect().height/2);
-  if(target)d.list.insertBefore(d.row,target);else d.list.append(d.row);
+  if(target){if(d.row.nextElementSibling!==target)d.list.insertBefore(d.row,target);}
+  else if(d.list.lastElementChild!==d.row)d.list.append(d.row);
   e.preventDefault();
 },{passive:false});
 function finishProgramDrag(e,cancel){
