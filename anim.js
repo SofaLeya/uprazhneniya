@@ -751,7 +751,13 @@ function render(canvas,ex,t){
 }
 
 var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-var GIFS={};
+var GIFS=[1,2,4,6,8,10,12,14,16,17,18,19,20,21,23,24,25,30];
+var GIF_CAP={
+  6:'В анимации показан вариант: подними таз, разведи и сведи колени наверху, затем опусти таз.',
+  20:'На опоре лежат обе голени. Дыши спокойно, не меняя положения ног.',
+  25:'Вариант стоя: обопрись свободной рукой на спинку устойчивого стула, не ставя колено на сиденье.',
+  30:'Сохраняй прямую спину и крути педали в ровном темпе.'
+};
 var PHOTO={
   1:['ВДОХ · прогнитесь, взгляд вверх','ВЫДОХ · округлите спину, подбородок к груди'],
   2:['ВДОХ · живот поднимается','ВЫДОХ · живот опускается'],
@@ -776,7 +782,7 @@ function mountPhoto(box,id){
   var k=0, tm=0;
   [1,2].slice(0,cp.length).forEach(function(n){ var pre=new Image(); pre.src='gif/ph-'+id+'-'+n+'.webp'; });
   function show(){ im.src='gif/ph-'+id+'-'+(k+1)+'.webp'; lab.textContent=cp[k]; }
-  im.onerror=function(){ box.innerHTML=''; box.dataset.ready=''; PHOTO[id]=0; mount(box,id); if(box._start) box._start(); };
+  im.onerror=function(){ box.innerHTML=''; box.dataset.ready=''; PHOTO[id]=0; mount(box,id,true); if(box._start) box._start(); };
   var M0=MUS[id], leg0=document.createElement('div'); leg0.className='demo-mus';
   if(M0) leg0.innerHTML=M0.work?'<span class="dot work"></span>Работают: '+M0.work:'<span class="dot str"></span>Растягиваются: '+M0.stretch;
   box.appendChild(im); box.appendChild(lab); if(M0) box.appendChild(leg0); show();
@@ -784,24 +790,60 @@ function mountPhoto(box,id){
   box._stop=function(){ clearInterval(tm); tm=0; };
   if(cp.length>1) im.addEventListener('click',function(){ if(tm) box._stop(); else box._start(); });
 }
-function mount(box,id){
-  var ex=EX[id]; if((!ex&&!PHOTO[id])||box.dataset.ready) return;
-  box.dataset.ready='1';
-  if(PHOTO[id]){ mountPhoto(box,id); return; }
-  if(GIFS[id]){
-    var im=document.createElement('img'); im.className='demo-gif'; im.alt='Анимация упражнения'; im.decoding='async';
-    im.onerror=function(){ im.remove(); box.dataset.ready=''; GIFS[id]=0; mount(box,id); if(box._start) box._start(); };
-    im.src='gif/ex-'+id+'.gif';
-    var M0=MUS[id], leg0=document.createElement('div'); leg0.className='demo-mus';
-    leg0.innerHTML=M0.work?'<span class="dot work"></span>Работают: '+M0.work:'<span class="dot str"></span>Растягиваются: '+M0.stretch;
-    var cap0=document.createElement('div'); cap0.className='demo-cap'; cap0.textContent=ex.cap||'';
-    box.appendChild(im); box.appendChild(leg0); box.appendChild(cap0); return;
+function mountGif(box,id,ex){
+  var im=document.createElement('img'); im.className='demo-gif';
+  var title=box.closest('.card, .pcard');
+  title=title&&title.querySelector('.card-title');
+  im.alt=title?'Техника: '+title.textContent:'Техника упражнения';
+  im.decoding='async'; im.width=416; im.height=416;
+  var button=document.createElement('button'); button.type='button'; button.className='demo-play';
+  var prefix='gif/ex-'+id, poster=prefix+'-still.webp', gif=prefix+'.gif';
+  var d=box.closest('details'), motion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)');
+  var wantsMotion=!(motion&&motion.matches), failed=false;
+  function show(playing){
+    if(failed) return;
+    var src=playing?gif:poster;
+    if(im.getAttribute('src')!==src) im.src=src;
+    button.textContent=playing?'Пауза':'Воспроизвести';
   }
+  im.onerror=function(){
+    if(failed) return; failed=true;
+    box.replaceChildren(); delete box.dataset.ready;
+    box._start=null; box._stop=null;
+    mount(box,id,true);
+    if(d&&d.open&&box._start) box._start();
+  };
+  button.addEventListener('click',function(){
+    wantsMotion=!wantsMotion;
+    show(wantsMotion);
+  });
+  box._start=function(){ show(wantsMotion); };
+  box._stop=function(){ show(false); };
+  box.appendChild(im);
+  box.appendChild(button);
+  var m=MUS[id===25?22:id];
+  if(m){
+    var legend=document.createElement('div'); legend.className='demo-mus';
+    legend.innerHTML=m.work?'<span class="dot work"></span>Работают: '+m.work:'<span class="dot str"></span>Растягиваются: '+m.stretch;
+    box.appendChild(legend);
+  }
+  var caption=GIF_CAP[id]||(ex&&ex.cap);
+  if(caption){
+    var cap=document.createElement('div'); cap.className='demo-cap'; cap.textContent=caption;
+    box.appendChild(cap);
+  }
+}
+function mount(box,id,skipGif){
+  var ex=EX[id===25?22:id], hasGif=!skipGif&&GIFS.indexOf(id)!==-1;
+  if((!ex&&!PHOTO[id]&&!hasGif)||box.dataset.ready) return;
+  box.dataset.ready='1';
+  if(hasGif){ mountGif(box,id,ex); return; }
+  if(PHOTO[id]){ mountPhoto(box,id); return; }
   var cv=document.createElement('canvas'); cv.className='demo-canvas'; var vw=(ex.view||[4,2,0]); cv.style.aspectRatio=vw[0]+' / '+(vw[1]+.35); cv.setAttribute('role','img');
   cv.setAttribute('aria-label','Схематичная анимация упражнения');
   var cap=document.createElement('div'); cap.className='demo-cap'; cap.textContent=ex.cap||'';
   var hint=document.createElement('div'); hint.className='demo-hint'; hint.textContent='Нажми на картинку — пауза';
-  var M=MUS[id], leg=document.createElement('div'); leg.className='demo-mus';
+  var M=MUS[id===25?22:id], leg=document.createElement('div'); leg.className='demo-mus';
   leg.innerHTML=M.work?'<span class="dot work"></span>Работают: '+M.work:'<span class="dot str"></span>Растягиваются: '+M.stretch;
   box.appendChild(cv); box.appendChild(leg); box.appendChild(cap); box.appendChild(hint);
   var t0=performance.now(), raf=0, paused=false, tPaused=0, running=false;
