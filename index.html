@@ -379,10 +379,18 @@
   .sheet{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
   .sheet[hidden]{display:none}
   .sheet-card{width:min(560px,100%);max-height:min(92vh,920px);overflow:auto;background:var(--card);border:1px solid var(--card-border);border-radius:18px;padding:16px 16px 20px;box-shadow:0 16px 48px rgba(0,0,0,.45)}
+  .sheet-card.program-sheet{display:flex;flex-direction:column;overflow:hidden;padding:14px 14px 0;max-height:min(92vh,920px)}
   .sheet-card h2{margin:0 0 8px;font-size:18px}
   .sheet-card p.lead{margin:0 0 12px;color:var(--text-dim);font-size:13px;line-height:1.4}
+  .sheet-card.program-sheet p.lead{margin:0 0 8px;font-size:12px}
   .sheet-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
   .sheet-actions .greybtn{margin-top:0}
+  .program-sheet-body{flex:1;min-height:0;overflow:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch}
+  .program-sheet-foot{flex:none;display:flex;gap:8px;align-items:center;padding:10px 0 calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--card-border);background:var(--card)}
+  .program-sheet-foot .greybtn{flex:1;margin:0;text-align:center}
+  .program-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px}
+  .program-tabs .greybtn{width:100%;margin:0;text-align:center;font-size:12px;padding:8px 4px;white-space:nowrap}
+  .program-tabs .greybtn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
   .sheet label.fld{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:13px;color:var(--text-dim)}
   .sheet label.fld>span{color:var(--text-dim)}
   .sheet input,.sheet select,.sheet textarea{background:var(--bg);color:var(--text);border:1px solid var(--card-border);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;width:100%}
@@ -401,6 +409,34 @@
   .rec-sides summary::-webkit-details-marker{display:none}
   .rec-sides .rec-row{margin-top:8px}
   .rec-side-inp{width:110px}
+  .program-toolbar{margin:8px 0}
+  .program-toolbar button{width:100%}
+  .program-list{display:grid;gap:6px;margin:0;overflow-anchor:none}
+  .program-list.is-dragging{touch-action:none}
+  .program-row{display:flex;align-items:center;gap:6px;border:1px solid var(--card-border);border-radius:12px;padding:6px 8px;background:var(--bg)}
+  .program-row.dragging{outline:2px solid var(--accent);opacity:.85}
+  .program-name{flex:1;min-width:0;font-size:13px;line-height:1.3;font-weight:600;overflow-wrap:normal;word-break:normal;white-space:normal}
+  .program-name small{display:block;color:var(--text-dim);margin-top:2px;font-weight:400;font-size:11px}
+  .program-row > button,.program-more > summary{flex:none;min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:var(--text);border:0;border-radius:8px;font:inherit;cursor:pointer;padding:0}
+  .program-row .program-handle{touch-action:none;user-select:none;cursor:grab;font-size:20px;color:var(--text-dim)}
+  .program-row .program-action{color:var(--accent);font-size:18px;line-height:1}
+  .program-more{position:relative;flex:none}
+  .program-more > summary{list-style:none;color:var(--text-dim);font-size:18px;line-height:1}
+  .program-more > summary::-webkit-details-marker{display:none}
+  .program-more-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:120px;padding:6px;border:1px solid var(--card-border);border-radius:10px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.35);display:grid;gap:4px}
+  .program-more-menu button{min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--text);font:inherit;font-size:13px;text-align:left;padding:8px 10px;cursor:pointer}
+  .program-more-menu button:hover,.program-more-menu button:focus-visible{background:var(--accent-soft);color:var(--accent);outline:none}
+  .program-paused{margin-top:12px;border:1px solid var(--card-border);border-radius:12px;background:rgba(255,255,255,.02)}
+  .program-paused > summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:13px;color:var(--text-dim);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .program-paused > summary::-webkit-details-marker{display:none}
+  .program-paused[open] > summary{border-bottom:1px solid var(--card-border);color:var(--text)}
+  .program-paused-list{display:grid;gap:6px;padding:8px}
+  .program-paused .program-row{opacity:.92}
+  .program-flat{display:contents}
+  .sheet-card.is-program-dragging{overscroll-behavior:none}
+  .sheet-card.is-program-dragging .program-sheet-body{touch-action:none}
+  @media(max-width:480px){.program-row{gap:4px;padding:6px 7px}.program-tabs .greybtn{font-size:11px;padding:8px 2px}}
+  @media(max-width:360px){.program-row .program-handle,.program-row > button,.program-more > summary{min-width:40px}}
 </style>
 </head>
 <body>
@@ -431,6 +467,7 @@
   </details>
 
   <div class="toolbar"><button type="button" onclick="resetAll()">Сбросить отметки</button></div>
+  <div class="toolbar program-toolbar"><button type="button" id="program-open">☷ Моя программа</button></div>
 
 
   <div class="group-title">Кардио</div>
@@ -994,6 +1031,187 @@ const VNA = {0:'в воскресенье',1:'в понедельник',2:'во
 function dumbOn(){ return !!lget(DUMBKEY, false); }
 const BIKE_SHOW = [30,1,2,16,17,19]; // во вторник и четверг: разминка + растяжка
 const ORDER = [...document.querySelectorAll('.card')].map(c => +c.dataset.id); // исходный порядок карточек
+const PROGRAMKEY = 'back-routine-program-order-v1';
+const programCards = new Map([...document.querySelectorAll('.card[data-id]')].map(c => {
+  const marker = document.createComment('exercise-'+c.dataset.id); c.before(marker);
+  return [+c.dataset.id, {card:c, marker}];
+}));
+const programFlat = document.createElement('div');
+programFlat.className = 'program-flat';
+document.querySelector('.group-title').before(programFlat);
+function programOrder(d){
+  return programCustom(programKey(d));
+}
+function programKey(d){ return planOf(d)==='bike' ? 'bike' : isLight(d) ? 'light' : 'train'; }
+function programDefault(key){
+  const ids = ORDER.slice();
+  if(key==='bike'){ const a=ids.indexOf(19), b=ids.indexOf(16); if(a>=0&&b>=0){ids.splice(a,1);ids.splice(ids.indexOf(16),0,19);} }
+  return ids;
+}
+let programMode = 'train';
+function programCustom(key){
+  const raw=lget(PROGRAMKEY,{}) || {}, saved=raw[key];
+  if(typeof saved!=='string')return null;
+  const ids=[...new Set(saved.split(',').filter(Boolean).map(Number))].filter(id=>programCards.has(id));
+  return ids.length ? ids.concat(ORDER.filter(id=>!ids.includes(id))) : null;
+}
+function programOrderFor(key){return programCustom(key)||programDefault(key);}
+function programSave(ids){
+  const raw=lget(PROGRAMKEY,{}) || {}, next={};
+  ['train','light','bike'].forEach(k=>{if(typeof raw[k]==='string') next[k]=raw[k];});
+  if(ids===null) delete next[programMode]; else next[programMode]=ids.join(',');
+  if(!lset(PROGRAMKEY,next)){alert('Не удалось сохранить порядок');return false;}
+  refreshAll(); return true;
+}
+function applyProgramLayout(now){
+  const custom=programOrder(now);
+  if(custom){custom.forEach((id,i)=>{const card=programCards.get(id).card;if(programFlat.children[i]!==card)programFlat.insertBefore(card,programFlat.children[i]||null);});}
+  else{
+    ORDER.forEach(id=>{const x=programCards.get(id);x.marker.after(x.card);});
+  }
+  return !!custom;
+}
+function programPlanSet(mode){
+  if(mode==='bike') return new Set(BIKE_SHOW);
+  return new Set(ORDER.filter(id => id !== 30));
+}
+function programPausedSet(store, day){
+  return new Set(((typeof AdaptSkip!=='undefined') ? AdaptSkip.activeIds(store, day) : []).map(Number));
+}
+function programMergeActive(full, activeNew, plan, paused){
+  const q = activeNew.map(Number);
+  return full.map(id => {
+    if(!plan.has(id) || paused.has(id)) return id;
+    return q.length ? q.shift() : id;
+  }).concat(q);
+}
+function programRowHtml(id, title, paused){
+  if(paused){
+    return '<div class="program-row" data-program-id="'+id+'"><div class="program-name">'+escH(title)+'</div>'+
+      '<button type="button" class="program-action" data-program-restore="'+id+'" aria-label="Вернуть '+escH(title)+'">▶</button></div>';
+  }
+  return '<div class="program-row" data-program-id="'+id+'" tabindex="0">'+
+    '<button type="button" class="program-handle" aria-label="Перетащить '+escH(title)+'">⠿</button>'+
+    '<div class="program-name">'+escH(title)+(id===25?'<small>Дополнительное</small>':'')+'</div>'+
+    '<details class="program-more"><summary aria-label="Переместить '+escH(title)+'">⋯</summary>'+
+      '<div class="program-more-menu" role="menu">'+
+        '<button type="button" role="menuitem" data-program-step="-1">Выше</button>'+
+        '<button type="button" role="menuitem" data-program-step="1">Ниже</button>'+
+      '</div></details>'+
+    '<button type="button" class="program-action" data-program-skip="'+id+'" aria-label="Пауза: '+escH(title)+'">⏸</button></div>';
+}
+function openProgram(mode){
+  if(mode) programMode=mode;
+  const ids=programOrderFor(programMode), store=skipLoad(), plan=programPlanSet(programMode), paused=programPausedSet(store, new Date());
+  const labels={train:'Обычная',light:'Облегчённая',bike:'Кардио'};
+  const tabs=Object.keys(labels).map(k=>'<button type="button" class="greybtn" data-program-mode="'+k+'" aria-pressed="'+(k===programMode)+'">'+labels[k]+'</button>').join('');
+  const planIds=ids.filter(id => plan.has(id));
+  const activeIds=planIds.filter(id => !paused.has(id));
+  const pausedIds=planIds.filter(id => paused.has(id));
+  const activeRows=activeIds.map(id=>{
+    const c=programCards.get(id).card, title=c.querySelector('.card-title').textContent.trim();
+    return programRowHtml(id, title, false);
+  }).join('');
+  const pausedRows=pausedIds.map(id=>{
+    const c=programCards.get(id).card, title=c.querySelector('.card-title').textContent.trim();
+    return programRowHtml(id, title, true);
+  }).join('');
+  const pausedBlock=pausedIds.length
+    ? '<details class="program-paused"><summary><span>На паузе · '+pausedIds.length+'</span><span>▾</span></summary><div class="program-paused-list">'+pausedRows+'</div></details>'
+    : '';
+  sheetOpen(
+    '<div class="program-sheet-body"><h2 id="app-sheet-title">Моя программа</h2>'+
+    '<p class="lead">Тяни за ⠿. Порядок свой для каждого плана, пауза — общая.</p>'+
+    '<div class="program-tabs">'+tabs+'</div><div class="program-list">'+activeRows+'</div>'+pausedBlock+'</div>'+
+    '<div class="program-sheet-foot"><button type="button" class="greybtn" data-program-reset>Сбросить</button>'+
+    '<button type="button" class="greybtn" data-sheet="close">Готово</button></div>',
+    'program'
+  );
+}
+function programMove(row,delta){
+  const id=Number(row.dataset.programId);
+  const full=programOrderFor(programMode), plan=programPlanSet(programMode), paused=programPausedSet(skipLoad(), new Date());
+  const active=full.filter(x => plan.has(x) && !paused.has(x));
+  const i=active.indexOf(id), j=i+delta;
+  if(i<0||j<0||j>=active.length)return;
+  [active[i],active[j]]=[active[j],active[i]];
+  if(programSave(programMergeActive(full, active, plan, paused))){
+    openProgram();
+    const next=document.querySelector('.program-list .program-row[data-program-id="'+id+'"] .program-handle');
+    if(next) next.focus({preventScroll:true});
+  }
+}
+let programDrag=null;
+function moveProgramDrag(d){
+  const panel=document.querySelector('.program-sheet-body') || document.getElementById('app-sheet-card');
+  if(!panel) return false;
+  const rect=panel.getBoundingClientRect();
+  const top=Math.max(0,48-(d.lastY-rect.top)), bottom=Math.max(0,48-(rect.bottom-d.lastY));
+  const before=panel.scrollTop;
+  if(top>0)panel.scrollTop-=Math.min(16,Math.ceil(top/3));
+  else if(bottom>0)panel.scrollTop+=Math.min(16,Math.ceil(bottom/3));
+  const rows=[...d.list.children].filter(x=>x!==d.row);
+  const target=rows.find(x=>{const r=x.getBoundingClientRect();return d.lastY<r.top+r.height/2;});
+  if(target){if(d.row.nextElementSibling!==target)d.list.insertBefore(d.row,target);}
+  else if(d.list.lastElementChild!==d.row)d.list.append(d.row);
+  return panel.scrollTop!==before;
+}
+function tickProgramDrag(d){
+  d.frame=0;
+  if(programDrag!==d||!d.moved||sheetMode!=='program')return;
+  if(moveProgramDrag(d))d.frame=requestAnimationFrame(()=>tickProgramDrag(d));
+}
+document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest('.program-handle'); if(!h||sheetMode!=='program'||programDrag||e.button!==0)return;
+  const row=h.closest('.program-row'), list=row.parentElement;
+  try{list.setPointerCapture(e.pointerId);}catch(err){return;}
+  programDrag={id:e.pointerId,row,list,y:e.clientY,lastY:e.clientY,moved:false,frame:0};
+  row.classList.add('dragging');
+  list.classList.add('is-dragging');
+  const panel=document.getElementById('app-sheet-card'); if(panel) panel.classList.add('is-program-dragging');
+  e.preventDefault();
+});
+document.addEventListener('pointermove',e=>{
+  const d=programDrag;if(!d||d.id!==e.pointerId)return;
+  d.lastY=e.clientY;
+  if(Math.abs(e.clientY-d.y)>4)d.moved=true;
+  if(!d.moved)return;
+  if(!d.frame)tickProgramDrag(d);
+  e.preventDefault();
+},{passive:false});
+function programDropShouldCancel(e){
+  if(!e || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return false;
+  const el=document.elementFromPoint(e.clientX, e.clientY);
+  if(!el) return true;
+  // затемнение за шитом / вне карточки — отмена жеста одним пальцем на телефоне
+  if(el.id==='app-sheet') return true;
+  const panel=document.getElementById('app-sheet-card');
+  return !!(panel && !panel.contains(el));
+}
+function finishProgramDrag(e,cancel){
+  const d=programDrag;if(!d||(e&&d.id!==e.pointerId))return;
+  if(!cancel && e && e.type==='pointerup' && programDropShouldCancel(e)) cancel=true;
+  programDrag=null;
+  if(d.frame)cancelAnimationFrame(d.frame);
+  d.row.classList.remove('dragging');
+  d.list.classList.remove('is-dragging');
+  const panel=document.getElementById('app-sheet-card'); if(panel) panel.classList.remove('is-program-dragging');
+  if(d.list.hasPointerCapture(d.id))d.list.releasePointerCapture(d.id);
+  if(cancel){if(sheetMode==='program'){
+    const plan=programPlanSet(programMode), paused=programPausedSet(skipLoad(), new Date());
+    const rows=new Map([...d.list.children].map(x=>[Number(x.dataset.programId),x]));
+    programOrderFor(programMode).filter(id=>plan.has(id)&&!paused.has(id)).forEach(id=>{if(rows.has(id))d.list.append(rows.get(id));});
+  }return;}
+  if(d.moved && sheetMode==='program'){
+    const full=programOrderFor(programMode), plan=programPlanSet(programMode), paused=programPausedSet(skipLoad(), new Date());
+    const active=[...d.list.children].map(x=>Number(x.dataset.programId));
+    if(!programSave(programMergeActive(full, active, plan, paused))) openProgram();
+  }
+}
+document.addEventListener('pointerup',e=>finishProgramDrag(e,false));
+document.addEventListener('pointercancel',e=>finishProgramDrag(e,true));
+document.addEventListener('lostpointercapture',e=>{if(programDrag && e.target===programDrag.list)finishProgramDrag(e,true);});
+document.getElementById('program-open').addEventListener('click',()=>openProgram(programKey(new Date())));
 const WED = { // среда: самый тяжёлый день, подходов меньше
   4:'Облегчённый день: 6–8 раз на каждую ногу.',
   6:'Облегчённый день: 8–10 раз.',
@@ -1047,14 +1265,15 @@ function applyDay(){
   const now = new Date(), dow = now.getDay(), type = planOf(now), light = isLight(now);
   const isBikeDay = type==='bike', bike = isBikeDay && !showAll;
   const c19=document.querySelector('.card[data-id="19"]'), c16=document.querySelector('.card[data-id="16"]'), c20=document.querySelector('.card[data-id="20"]');
-  if(c19&&c16&&c20){ if(isBikeDay) c16.before(c19); else c20.before(c19); } // вт/чт: грушевидная сразу после дыхания
+  const customOrder = applyProgramLayout(now);
+  if(!customOrder && c19&&c16&&c20){ if(isBikeDay) c16.before(c19); else c20.before(c19); } // вт/чт: грушевидная сразу после дыхания
   document.querySelectorAll('.card').forEach(c => c.classList.toggle('hide',
     c.dataset.bike ? PLAN[dow]!=='bike' : (c.dataset.id==='25' && !dumbOn()) || (bike && !BIKE_SHOW.includes(+c.dataset.id))));
   document.querySelectorAll('.group-title').forEach(t => {
     let n = t.nextElementSibling, any = false;
     while(n && !n.classList.contains('group-title')){ if(n.classList.contains('card') && !n.classList.contains('hide')) any = true; n = n.nextElementSibling; }
-    t.classList.toggle('hide', !any);
-    if(t._foot) t._foot.classList.toggle('hide', !any);
+    t.classList.toggle('hide', customOrder || !any);
+    if(t._foot) t._foot.classList.toggle('hide', customOrder || !any);
   });
   placeFooters();
   document.querySelectorAll('.card').forEach(c => {
@@ -1063,8 +1282,11 @@ function applyDay(){
     if(!row.dataset.orig) row.dataset.orig = row.innerHTML;
     row.innerHTML = (light && WED[c.dataset.id]) ? '<b>Подходы:</b> '+WED[c.dataset.id] : row.dataset.orig;
   });
-  let n = 0; // номера по порядку видимых карточек (исключённые свёрнуты отдельно)
-  document.querySelectorAll('.card:not(.hide):not(.skipped) .num').forEach(x => { if(!isNaN(+x.textContent)) x.textContent = ++n; });
+  renumberCards();
+}
+function renumberCards(){
+  let n=0;
+  document.querySelectorAll('.card:not(.hide):not(.skipped) .num').forEach(x=>{if(!isNaN(+x.textContent))x.textContent=++n;});
 }
 function toggleAll(){ showAll = !showAll; applyDay(); updateProgress(); renderToday(); }
 function markDay(k){
@@ -1084,13 +1306,14 @@ function descOf(d){
 const REST_SHOW = [16,17,18,19,20];
 function dayCards(d){
   const dow = d.getDay(), type = planOf(d), light = isLight(d);
-  const all = [...document.querySelectorAll('.card')].sort((a,b) => ORDER.indexOf(+a.dataset.id) - ORDER.indexOf(+b.dataset.id));
+  const custom = programOrder(d), order = custom || ORDER;
+  const all = [...document.querySelectorAll('.card')].sort((a,b) => order.indexOf(+a.dataset.id) - order.indexOf(+b.dataset.id));
   let list;
   if(!dumbOn()) all.splice(all.findIndex(c => c.dataset.id==='25'), 1);
   if(type==='bike'){
     list = all.filter(c => BIKE_SHOW.includes(+c.dataset.id));
     const i19 = list.findIndex(c => c.dataset.id==='19'), i16 = list.findIndex(c => c.dataset.id==='16');
-    if(i19>-1 && i16>-1){ const x = list.splice(i19,1)[0]; list.splice(i16,0,x); }
+    if(!custom && i19>-1 && i16>-1){ const x = list.splice(i19,1)[0]; list.splice(i16,0,x); }
   }
   else if(type==='train') list = all.filter(c => !c.dataset.bike);
   else list = all.filter(c => REST_SHOW.includes(+c.dataset.id));
@@ -1215,8 +1438,9 @@ function applySkips(){
         '<button type="button" class="linkbtn" data-skip-restore="'+escH(id)+'">Восстановить</button>';
     } else if(row) row.remove();
   });
+  renumberCards();
 }
-function openSkipSheet(id){
+function openSkipSheet(id, fromProgram=false){
   if(typeof AdaptSkip==='undefined') return;
   const card = document.querySelector('.card[data-id="'+id+'"]');
   const title = ((card && card.querySelector('.card-title'))||{}).textContent || ('Упражнение '+id);
@@ -1233,8 +1457,8 @@ function openSkipSheet(id){
     '<label class="fld"><span>Комментарий (необязательно)</span><textarea name="skip-note" id="skip-note" rows="2" placeholder="кратко, по желанию"></textarea></label>'+
     '<div class="period-grid" style="margin:12px 0 10px"><div class="stat" style="margin:0 0 6px">Период исключения</div>'+periods+'</div>'+
     '<div class="sheet-actions"><button type="button" class="greybtn" data-skip-save="'+escH(id)+'">Исключить</button> '+
-    '<button type="button" class="greybtn" data-sheet="close">Отмена</button></div>',
-    'skip-form'
+    '<button type="button" class="greybtn" '+(fromProgram?'data-program-back':'data-sheet="close"')+'>Отмена</button></div>',
+    fromProgram?'skip-form-program':'skip-form'
   );
 }
 function openAdaptManage(){
@@ -1261,6 +1485,7 @@ function openAdaptManage(){
   );
 }
 function confirmSkip(id){
+  const fromProgram = sheetMode==='skip-form-program';
   const reasonEl = document.querySelector('#app-sheet-card input[name="skip-reason"]:checked');
   const periodEl = document.querySelector('#app-sheet-card input[name="skip-period"]:checked');
   const noteEl = document.getElementById('skip-note');
@@ -1276,6 +1501,7 @@ function confirmSkip(id){
   updateProgress();
   save([id]);
   renderToday();
+  if(fromProgram) openProgram();
 }
 function restoreSkip(id){
   const next = AdaptSkip.restore(skipLoad(), skipPrivLoad(), id);
@@ -1661,24 +1887,35 @@ document.addEventListener('keydown', e => {
 /* ---- дневник самочувствия и отчёт для врача ---- */
 let sheetMode = null, reportDraft = null;
 function sheetClose(){
-  const sh = document.getElementById('app-sheet');
+  finishProgramDrag(null,true);
+  const sh = document.getElementById('app-sheet'), card = document.getElementById('app-sheet-card');
   if(sh) sh.hidden = true;
+  if(card) card.classList.remove('program-sheet','is-program-dragging');
   sheetMode = null;
 }
 function sheetOpen(html, mode){
+  finishProgramDrag(null,true);
   const sh = document.getElementById('app-sheet'), card = document.getElementById('app-sheet-card');
   if(!sh || !card) return;
   sheetMode = mode || null;
+  card.classList.toggle('program-sheet', sheetMode==='program');
+  card.classList.remove('is-program-dragging');
   card.innerHTML = html;
   sh.hidden = false;
-  const focus = card.querySelector('input,select,textarea,button');
+  const focus = card.querySelector(sheetMode==='program' ? '.program-tabs [aria-pressed="true"],button' : 'input,select,textarea,button');
   if(focus) setTimeout(() => focus.focus(), 30);
 }
 document.getElementById('app-sheet').addEventListener('click', e => {
   if(e.target.id === 'app-sheet') sheetClose();
 });
 document.addEventListener('keydown', e => {
-  if(e.key === 'Escape' && document.getElementById('app-sheet') && !document.getElementById('app-sheet').hidden) sheetClose();
+  if(e.key === 'Escape' && document.getElementById('app-sheet') && !document.getElementById('app-sheet').hidden){ sheetClose(); return; }
+  if(sheetMode!=='program') return;
+  if(e.key!=='ArrowUp' && e.key!=='ArrowDown') return;
+  const row=e.target.closest('.program-list .program-row');
+  if(!row) return;
+  e.preventDefault();
+  programMove(row, e.key==='ArrowUp' ? -1 : 1);
 });
 
 function feelFormHtml(entry){
@@ -1834,6 +2071,16 @@ async function reportAct(act){
 
 document.getElementById('adaptBanner').addEventListener('click', () => openAdaptManage());
 document.addEventListener('click', e => {
+  const p=e.target.closest('[data-program-mode],[data-program-step],[data-program-reset],[data-program-skip],[data-program-restore],[data-program-back]');
+  if(p){e.preventDefault();
+    if(p.hasAttribute('data-program-mode'))openProgram(p.dataset.programMode);
+    else if(p.hasAttribute('data-program-step'))programMove(p.closest('.program-row'),Number(p.dataset.programStep));
+    else if(p.hasAttribute('data-program-reset')){if(programSave(null))openProgram();}
+    else if(p.hasAttribute('data-program-skip'))openSkipSheet(p.dataset.programSkip,true);
+    else if(p.hasAttribute('data-program-restore')){restoreSkip(p.dataset.programRestore);openProgram();}
+    else openProgram();
+    return;
+  }
   const restore = e.target.closest('[data-skip-restore]');
   if(restore){ e.preventDefault(); restoreSkip(restore.getAttribute('data-skip-restore')); return; }
   const skipSaveBtn = e.target.closest('[data-skip-save]');
