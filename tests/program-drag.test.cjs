@@ -39,11 +39,14 @@ function setup(opts = {}) {
   list.children = [1, 2, 3, 4, 5].map(row);
   const doc = {
     addEventListener: (n, fn) => { handlers[n] = fn; },
+    querySelector: sel => sel === '.program-sheet-body' ? panel : null,
     getElementById: () => panel,
     elementFromPoint: () => hit
   };
   const api = new Function(
-    'document', 'requestAnimationFrame', 'cancelAnimationFrame', 'programOrderFor', 'programSave', 'openProgram',
+    'document', 'requestAnimationFrame', 'cancelAnimationFrame',
+    'programOrderFor', 'programSave', 'openProgram',
+    'programPlanSet', 'programPausedSet', 'programMergeActive', 'skipLoad',
     "let sheetMode='program',programMode='train';" + src + '\nreturn {finishProgramDrag,programDropShouldCancel};'
   )(
     doc,
@@ -51,7 +54,11 @@ function setup(opts = {}) {
     id => frames.delete(id),
     () => [1, 2, 3, 4, 5],
     ids => { saved.push(ids); return true; },
-    () => {}
+    () => {},
+    () => new Set([1, 2, 3, 4, 5]),
+    () => new Set(),
+    (full, active) => active,
+    () => ({})
   );
   const handle = { closest: () => list.children.find(x => x.dataset.programId === '1') };
   const evt = (y, id = 1, type = 'pointermove') => ({
@@ -131,4 +138,15 @@ test('release inside sheet card still persists order', () => {
   x.handlers.pointermove(x.evt(145));
   x.handlers.pointerup(x.evt(145, 1, 'pointerup'));
   assert.deepEqual(x.saved, [[2, 3, 1, 4, 5]]);
+});
+
+test('merge keeps paused slots while active rows reorder', () => {
+  const htmlSrc = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const start = htmlSrc.indexOf('function programPlanSet(mode)');
+  const end = htmlSrc.indexOf('function programRowHtml');
+  const helpers = new Function(htmlSrc.slice(start, end) + '; return {programPlanSet,programPausedSet,programMergeActive};')();
+  const full = [30, 1, 2, 3, 4, 5];
+  const plan = new Set([1, 2, 3, 4, 5]);
+  const paused = new Set([3]);
+  assert.deepEqual(helpers.programMergeActive(full, [2, 1, 5, 4], plan, paused), [30, 2, 1, 3, 5, 4]);
 });

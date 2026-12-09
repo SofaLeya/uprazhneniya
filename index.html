@@ -379,10 +379,18 @@
   .sheet{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
   .sheet[hidden]{display:none}
   .sheet-card{width:min(560px,100%);max-height:min(92vh,920px);overflow:auto;background:var(--card);border:1px solid var(--card-border);border-radius:18px;padding:16px 16px 20px;box-shadow:0 16px 48px rgba(0,0,0,.45)}
+  .sheet-card.program-sheet{display:flex;flex-direction:column;overflow:hidden;padding:14px 14px 0;max-height:min(92vh,920px)}
   .sheet-card h2{margin:0 0 8px;font-size:18px}
   .sheet-card p.lead{margin:0 0 12px;color:var(--text-dim);font-size:13px;line-height:1.4}
+  .sheet-card.program-sheet p.lead{margin:0 0 8px;font-size:12px}
   .sheet-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
   .sheet-actions .greybtn{margin-top:0}
+  .program-sheet-body{flex:1;min-height:0;overflow:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch}
+  .program-sheet-foot{flex:none;display:flex;gap:8px;align-items:center;padding:10px 0 calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--card-border);background:var(--card)}
+  .program-sheet-foot .greybtn{flex:1;margin:0;text-align:center}
+  .program-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px}
+  .program-tabs .greybtn{width:100%;margin:0;text-align:center;font-size:12px;padding:8px 4px;white-space:nowrap}
+  .program-tabs .greybtn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
   .sheet label.fld{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:13px;color:var(--text-dim)}
   .sheet label.fld>span{color:var(--text-dim)}
   .sheet input,.sheet select,.sheet textarea{background:var(--bg);color:var(--text);border:1px solid var(--card-border);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;width:100%}
@@ -403,20 +411,32 @@
   .rec-side-inp{width:110px}
   .program-toolbar{margin:8px 0}
   .program-toolbar button{width:100%}
-  .program-list{display:grid;gap:8px;margin:12px 0;overflow-anchor:none}
+  .program-list{display:grid;gap:6px;margin:0;overflow-anchor:none}
   .program-list.is-dragging{touch-action:none}
-  .program-row{display:flex;align-items:center;gap:8px;border:1px solid var(--card-border);border-radius:12px;padding:8px;background:var(--bg)}
+  .program-row{display:flex;align-items:center;gap:6px;border:1px solid var(--card-border);border-radius:12px;padding:6px 8px;background:var(--bg)}
   .program-row.dragging{outline:2px solid var(--accent);opacity:.85}
-  .program-name{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
-  .program-name small{display:block;color:var(--text-dim);margin-top:3px}
-  .program-row button{min-height:44px;background:transparent;color:var(--text);border:1px solid var(--card-border);border-radius:8px;font:inherit;cursor:pointer;padding:4px 8px}
-  .program-row .program-handle{touch-action:none;user-select:none;cursor:grab;font-size:22px;min-width:44px}
-  .program-row .program-step{min-width:32px;padding:4px}
-  .program-row .program-action{font-size:12px;color:var(--accent)}
+  .program-name{flex:1;min-width:0;font-size:13px;line-height:1.3;font-weight:600;overflow-wrap:normal;word-break:normal;white-space:normal}
+  .program-name small{display:block;color:var(--text-dim);margin-top:2px;font-weight:400;font-size:11px}
+  .program-row > button,.program-more > summary{flex:none;min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:var(--text);border:0;border-radius:8px;font:inherit;cursor:pointer;padding:0}
+  .program-row .program-handle{touch-action:none;user-select:none;cursor:grab;font-size:20px;color:var(--text-dim)}
+  .program-row .program-action{color:var(--accent);font-size:18px;line-height:1}
+  .program-more{position:relative;flex:none}
+  .program-more > summary{list-style:none;color:var(--text-dim);font-size:18px;line-height:1}
+  .program-more > summary::-webkit-details-marker{display:none}
+  .program-more-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:120px;padding:6px;border:1px solid var(--card-border);border-radius:10px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.35);display:grid;gap:4px}
+  .program-more-menu button{min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--text);font:inherit;font-size:13px;text-align:left;padding:8px 10px;cursor:pointer}
+  .program-more-menu button:hover,.program-more-menu button:focus-visible{background:var(--accent-soft);color:var(--accent);outline:none}
+  .program-paused{margin-top:12px;border:1px solid var(--card-border);border-radius:12px;background:rgba(255,255,255,.02)}
+  .program-paused > summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:13px;color:var(--text-dim);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .program-paused > summary::-webkit-details-marker{display:none}
+  .program-paused[open] > summary{border-bottom:1px solid var(--card-border);color:var(--text)}
+  .program-paused-list{display:grid;gap:6px;padding:8px}
+  .program-paused .program-row{opacity:.92}
   .program-flat{display:contents}
-  .sheet-card.is-program-dragging{overscroll-behavior:none;touch-action:none}
-  @media(max-width:480px){.program-row{gap:6px;padding:7px}.program-row .program-action{padding:4px 6px}}
-  @media(max-width:360px){.program-row{gap:4px;padding:6px}.program-row button{padding:4px}.program-row .program-handle{min-width:40px}}
+  .sheet-card.is-program-dragging{overscroll-behavior:none}
+  .sheet-card.is-program-dragging .program-sheet-body{touch-action:none}
+  @media(max-width:480px){.program-row{gap:4px;padding:6px 7px}.program-tabs .greybtn{font-size:11px;padding:8px 2px}}
+  @media(max-width:360px){.program-row .program-handle,.program-row > button,.program-more > summary{min-width:40px}}
 </style>
 </head>
 <body>
@@ -1051,35 +1071,81 @@ function applyProgramLayout(now){
   }
   return !!custom;
 }
+function programPlanSet(mode){
+  if(mode==='bike') return new Set(BIKE_SHOW);
+  return new Set(ORDER.filter(id => id !== 30));
+}
+function programPausedSet(store, day){
+  return new Set(((typeof AdaptSkip!=='undefined') ? AdaptSkip.activeIds(store, day) : []).map(Number));
+}
+function programMergeActive(full, activeNew, plan, paused){
+  const q = activeNew.map(Number);
+  return full.map(id => {
+    if(!plan.has(id) || paused.has(id)) return id;
+    return q.length ? q.shift() : id;
+  }).concat(q);
+}
+function programRowHtml(id, title, paused){
+  if(paused){
+    return '<div class="program-row" data-program-id="'+id+'"><div class="program-name">'+escH(title)+'</div>'+
+      '<button type="button" class="program-action" data-program-restore="'+id+'" aria-label="Вернуть '+escH(title)+'">▶</button></div>';
+  }
+  return '<div class="program-row" data-program-id="'+id+'" tabindex="0">'+
+    '<button type="button" class="program-handle" aria-label="Перетащить '+escH(title)+'">⠿</button>'+
+    '<div class="program-name">'+escH(title)+(id===25?'<small>Дополнительное</small>':'')+'</div>'+
+    '<details class="program-more"><summary aria-label="Переместить '+escH(title)+'">⋯</summary>'+
+      '<div class="program-more-menu" role="menu">'+
+        '<button type="button" role="menuitem" data-program-step="-1">Выше</button>'+
+        '<button type="button" role="menuitem" data-program-step="1">Ниже</button>'+
+      '</div></details>'+
+    '<button type="button" class="program-action" data-program-skip="'+id+'" aria-label="Пауза: '+escH(title)+'">⏸</button></div>';
+}
 function openProgram(mode){
   if(mode) programMode=mode;
-  const ids=programOrderFor(programMode), store=skipLoad();
+  const ids=programOrderFor(programMode), store=skipLoad(), plan=programPlanSet(programMode), paused=programPausedSet(store, new Date());
   const labels={train:'Обычная',light:'Облегчённая',bike:'Кардио'};
-  const tabs=Object.keys(labels).map(k=>'<button type="button" class="greybtn" data-program-mode="'+k+'" aria-pressed="'+(k===programMode)+'">'+labels[k]+'</button>').join(' ');
-  const rows=ids.map(id=>{
-    const c=programCards.get(id).card, title=c.querySelector('.card-title').textContent.trim(), paused=AdaptSkip.isActive(store,String(id),new Date());
-    const notToday=programMode==='bike'?!BIKE_SHOW.includes(id):id===30;
-    return '<div class="program-row" data-program-id="'+id+'"><button type="button" class="program-handle" aria-label="Перетащить '+escH(title)+'">⠿</button><div class="program-name">'+escH(title)+
-      '<small>'+(paused?'На паузе':notToday?'Не входит в этот план':id===25?'Дополнительное':'В программе')+'</small></div>'+
-      '<button type="button" class="program-step" data-program-step="-1" aria-label="Выше">↑</button><button type="button" class="program-step" data-program-step="1" aria-label="Ниже">↓</button>'+
-      '<button type="button" class="program-action" '+(paused?'data-program-restore':'data-program-skip')+'="'+id+'">'+(paused?'Вернуть':'Пауза')+'</button></div>';
+  const tabs=Object.keys(labels).map(k=>'<button type="button" class="greybtn" data-program-mode="'+k+'" aria-pressed="'+(k===programMode)+'">'+labels[k]+'</button>').join('');
+  const planIds=ids.filter(id => plan.has(id));
+  const activeIds=planIds.filter(id => !paused.has(id));
+  const pausedIds=planIds.filter(id => paused.has(id));
+  const activeRows=activeIds.map(id=>{
+    const c=programCards.get(id).card, title=c.querySelector('.card-title').textContent.trim();
+    return programRowHtml(id, title, false);
   }).join('');
-  sheetOpen('<h2 id="app-sheet-title">Моя программа</h2><p class="lead">Перетаскивай за значок слева или используй стрелки. Порядок сохраняется отдельно для каждого плана. При ручном порядке карточки идут одним списком без блоков. Пауза действует во всех планах.</p>'+
-    '<div class="sheet-actions">'+tabs+'</div><div class="program-list">'+rows+'</div><div class="sheet-actions"><button type="button" class="greybtn" data-program-reset>Сбросить порядок</button> <button type="button" class="greybtn" data-sheet="close">Готово</button></div>','program');
+  const pausedRows=pausedIds.map(id=>{
+    const c=programCards.get(id).card, title=c.querySelector('.card-title').textContent.trim();
+    return programRowHtml(id, title, true);
+  }).join('');
+  const pausedBlock=pausedIds.length
+    ? '<details class="program-paused"><summary><span>На паузе · '+pausedIds.length+'</span><span>▾</span></summary><div class="program-paused-list">'+pausedRows+'</div></details>'
+    : '';
+  sheetOpen(
+    '<div class="program-sheet-body"><h2 id="app-sheet-title">Моя программа</h2>'+
+    '<p class="lead">Тяни за ⠿. Порядок свой для каждого плана, пауза — общая.</p>'+
+    '<div class="program-tabs">'+tabs+'</div><div class="program-list">'+activeRows+'</div>'+pausedBlock+'</div>'+
+    '<div class="program-sheet-foot"><button type="button" class="greybtn" data-program-reset>Сбросить</button>'+
+    '<button type="button" class="greybtn" data-sheet="close">Готово</button></div>',
+    'program'
+  );
 }
 function programMove(row,delta){
-  const ids=programOrderFor(programMode), i=ids.indexOf(Number(row.dataset.programId)), j=i+delta;
-  if(i<0||j<0||j>=ids.length)return;
-  [ids[i],ids[j]]=[ids[j],ids[i]];
-  if(programSave(ids)){
-    if(delta<0)row.previousElementSibling.before(row);
-    else row.nextElementSibling.after(row);
-    row.querySelector('[data-program-step="'+delta+'"]').focus({preventScroll:true});
+  const id=Number(row.dataset.programId);
+  const full=programOrderFor(programMode), plan=programPlanSet(programMode), paused=programPausedSet(skipLoad(), new Date());
+  const active=full.filter(x => plan.has(x) && !paused.has(x));
+  const i=active.indexOf(id), j=i+delta;
+  if(i<0||j<0||j>=active.length)return;
+  [active[i],active[j]]=[active[j],active[i]];
+  if(programSave(programMergeActive(full, active, plan, paused))){
+    openProgram();
+    const next=document.querySelector('.program-list .program-row[data-program-id="'+id+'"] .program-handle');
+    if(next) next.focus({preventScroll:true});
   }
 }
 let programDrag=null;
 function moveProgramDrag(d){
-  const panel=document.getElementById('app-sheet-card'), rect=panel.getBoundingClientRect();
+  const panel=document.querySelector('.program-sheet-body') || document.getElementById('app-sheet-card');
+  if(!panel) return false;
+  const rect=panel.getBoundingClientRect();
   const top=Math.max(0,48-(d.lastY-rect.top)), bottom=Math.max(0,48-(rect.bottom-d.lastY));
   const before=panel.scrollTop;
   if(top>0)panel.scrollTop-=Math.min(16,Math.ceil(top/3));
@@ -1132,12 +1198,14 @@ function finishProgramDrag(e,cancel){
   const panel=document.getElementById('app-sheet-card'); if(panel) panel.classList.remove('is-program-dragging');
   if(d.list.hasPointerCapture(d.id))d.list.releasePointerCapture(d.id);
   if(cancel){if(sheetMode==='program'){
+    const plan=programPlanSet(programMode), paused=programPausedSet(skipLoad(), new Date());
     const rows=new Map([...d.list.children].map(x=>[Number(x.dataset.programId),x]));
-    programOrderFor(programMode).forEach(id=>{if(rows.has(id))d.list.append(rows.get(id));});
+    programOrderFor(programMode).filter(id=>plan.has(id)&&!paused.has(id)).forEach(id=>{if(rows.has(id))d.list.append(rows.get(id));});
   }return;}
   if(d.moved && sheetMode==='program'){
-    const ids=[...d.list.children].map(x=>Number(x.dataset.programId));
-    if(!programSave(ids))openProgram();
+    const full=programOrderFor(programMode), plan=programPlanSet(programMode), paused=programPausedSet(skipLoad(), new Date());
+    const active=[...d.list.children].map(x=>Number(x.dataset.programId));
+    if(!programSave(programMergeActive(full, active, plan, paused))) openProgram();
   }
 }
 document.addEventListener('pointerup',e=>finishProgramDrag(e,false));
@@ -1820,8 +1888,9 @@ document.addEventListener('keydown', e => {
 let sheetMode = null, reportDraft = null;
 function sheetClose(){
   finishProgramDrag(null,true);
-  const sh = document.getElementById('app-sheet');
+  const sh = document.getElementById('app-sheet'), card = document.getElementById('app-sheet-card');
   if(sh) sh.hidden = true;
+  if(card) card.classList.remove('program-sheet','is-program-dragging');
   sheetMode = null;
 }
 function sheetOpen(html, mode){
@@ -1829,16 +1898,24 @@ function sheetOpen(html, mode){
   const sh = document.getElementById('app-sheet'), card = document.getElementById('app-sheet-card');
   if(!sh || !card) return;
   sheetMode = mode || null;
+  card.classList.toggle('program-sheet', sheetMode==='program');
+  card.classList.remove('is-program-dragging');
   card.innerHTML = html;
   sh.hidden = false;
-  const focus = card.querySelector('input,select,textarea,button');
+  const focus = card.querySelector(sheetMode==='program' ? '.program-tabs [aria-pressed="true"],button' : 'input,select,textarea,button');
   if(focus) setTimeout(() => focus.focus(), 30);
 }
 document.getElementById('app-sheet').addEventListener('click', e => {
   if(e.target.id === 'app-sheet') sheetClose();
 });
 document.addEventListener('keydown', e => {
-  if(e.key === 'Escape' && document.getElementById('app-sheet') && !document.getElementById('app-sheet').hidden) sheetClose();
+  if(e.key === 'Escape' && document.getElementById('app-sheet') && !document.getElementById('app-sheet').hidden){ sheetClose(); return; }
+  if(sheetMode!=='program') return;
+  if(e.key!=='ArrowUp' && e.key!=='ArrowDown') return;
+  const row=e.target.closest('.program-list .program-row');
+  if(!row) return;
+  e.preventDefault();
+  programMove(row, e.key==='ArrowUp' ? -1 : 1);
 });
 
 function feelFormHtml(entry){
