@@ -123,3 +123,21 @@ test('day meta snapshot survives active restore; private reasons stay out of clo
   assert.equal(items[0].reasonLabel, 'Боль или дискомфорт');
   assert.equal(items[0].note, 'поясница');
 });
+
+test('program order is isolated per plan, normalizes duplicates and preserves new exercises', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../index.html'), 'utf8');
+  const src = html.slice(html.indexOf('function programOrder(d)'), html.indexOf('function programSave(ids)'));
+  const load = new Function('ORDER','programCards','lget','planOf','isLight','PROGRAMKEY',
+    src + '\nreturn {programOrder,programOrderFor};');
+  const order=[30,1,2,16,19,20];
+  const cards=new Map(order.map(id=>[id,{}]));
+  const saved={train:'2,2,999,1',light:'20,1',bike:'999'};
+  const api=load(order,cards,()=>saved,d=>d.type,d=>d.light,'program');
+  assert.deepEqual(api.programOrder({type:'train'}),[2,1,30,16,19,20]);
+  assert.deepEqual(api.programOrder({type:'train',light:true}),[20,1,30,2,16,19]);
+  assert.equal(api.programOrder({type:'bike'}),null);
+  assert.deepEqual(api.programOrderFor('bike'),[30,1,2,19,16,20]);
+  delete saved.train;
+  assert.equal(api.programOrder({type:'train'}),null);
+  assert.deepEqual(api.programOrderFor('train'),order);
+});
